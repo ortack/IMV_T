@@ -31,6 +31,17 @@ describe('interpretar dictado', () => {
     expect(interpretar('prioridad cero').campos.triaje_ini).toBe('AZUL')
     expect(interpretar('prioridad uno').campos.triaje_ini).toBe('ROJO')
   })
+  it('varon equivale a hombre, con o sin tilde y aunque se transcriba con b', () => {
+    expect(interpretar('varón de 45 años').campos).toMatchObject({ sexo: 'HOMBRE', edad: '45', grupo_edad: 'ADULTO' })
+    for (const f of ['varon', 'Varón, rojo', 'barón amarillo', 'hombre', 'masculino']) {
+      expect(interpretar(f).campos.sexo).toBe('HOMBRE')
+    }
+  })
+
+  it('mujer, hembra, señora y femenino son mujer', () => {
+    for (const f of ['mujer', 'hembra', 'señora', 'femenino']) expect(interpretar(f).campos.sexo).toBe('MUJER')
+  })
+
   it('gestante implica mujer', () => {
     expect(interpretar('embarazada amarillo').campos).toMatchObject({ sexo: 'MUJER', gestante: true })
   })

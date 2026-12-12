@@ -84,8 +84,9 @@ export function interpretar(textoOriginal, { prefijo = PREFIJO_POR_DEFECTO } = {
   }
 
   // Sexo y gestacion
-  if (/\b(hombre|varon|masculino|chico|senor)\b/.test(t)) { campos.sexo = 'HOMBRE'; entendido.push('Hombre') }
-  if (/\b(mujer|femenino|chica|senora|embarazada|gestante)\b/.test(t)) { campos.sexo = 'MUJER'; entendido.push('Mujer') }
+  // "varon" suena igual que "baron": el reconocedor a veces lo escribe con b
+  if (/\b(hombres?|varon(es)?|baron(es)?|masculino|chico|senor)\b/.test(t)) { campos.sexo = 'HOMBRE'; entendido.push('Hombre') }
+  if (/\b(mujer(es)?|hembra|femenino|chica|senora|embarazada|gestante)\b/.test(t)) { campos.sexo = 'MUJER'; entendido.push('Mujer') }
   if (/\b(embarazada|gestante)\b/.test(t)) { campos.gestante = true; entendido.push('Gestante') }
 
   // Edad y grupo
@@ -110,7 +111,7 @@ export function interpretar(textoOriginal, { prefijo = PREFIJO_POR_DEFECTO } = {
 export const VOCABULARIO = [
   'tarjeta', 'numero', 'rojo', 'roja', 'amarillo', 'verde', 'azul', 'negro', 'exitus', 'prioridad',
   'camina', 'no', 'anda', 'respira', 'mas', 'de', 'pulso', 'radial', 'relleno', 'capilar', 'obedece', 'ordenes',
-  'inconsciente', 'hombre', 'varon', 'mujer', 'embarazada', 'gestante', 'anos', 'bebe', 'nino', 'nina',
+  'inconsciente', 'hombre', 'varon', 'mujer', 'hembra', 'embarazada', 'gestante', 'anos', 'bebe', 'nino', 'nina',
   'adulto', 'anciano', 'anciana', 'hemorragia', 'torniquete', 'via', 'aerea', 'guedel', 'insuflaciones',
   'analgesia', ...PALABRAS_NUMERO,
 ]
