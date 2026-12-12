@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from IMV_T.config import DJANGO_LOGGER
 from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll, Tarjeta, Historial
 
+from .administracion import es_admin
 from .realtime import notificar_tarjeta
 from .serializers import (
     AltaTarjetaSerializer, DestinosSerializer, EvacuacionSerializer, EventosSerializer, HistorialSerializer,
@@ -24,7 +25,9 @@ logger = logging.getLogger(DJANGO_LOGGER)
 
 RUTAS = [
     ('POST', '/api/login/', 'Usuario y contrasena -> token'),
-    ('GET', '/api/me/', 'Usuario conectado, su funcion, su PSA y el evento activo'),
+    ('GET', '/api/me/', 'Usuario conectado, su funcion, su PSA, el evento activo y si es administrador'),
+    ('GET/POST/PATCH', '/api/admin/{eventos,psas,usuarios,destinos}/', 'Administracion (solo administradores)'),
+    ('POST', '/api/admin/eventos/<id>/concluir/', 'Concluir un evento'),
     ('GET', '/api/eventos/', 'Eventos'),
     ('GET', '/api/eventos/<id>/', 'Un evento'),
     ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1, ?asignadas=1, ?psa=, ?en_psa=1)'),
@@ -120,6 +123,7 @@ def me(request):
     evento = Evento.activo_actual()
     return Response({'id': request.user.id, 'username': request.user.username,
                      'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff,
+                     'es_admin': es_admin(request.user),
                      'rol': RollSerializer(perfil.roll).data if perfil and perfil.roll else None,
                      'psa': {'id': perfil.psa.id, 'nombre': perfil.psa.nombre} if perfil and perfil.psa else None,
                      'evento': {'id': evento.id, 'nombre': evento.nombre} if evento else None})

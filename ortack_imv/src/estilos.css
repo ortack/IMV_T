@@ -106,3 +106,16 @@ main:has(.mando) { max-width: none; }
 .modal-destino { font-size: 1.15rem; margin: 0; }
 @media (min-width: 700px) { .modal-fondo { align-items: center; } .modal { border-radius: 16px; } }
 .boton.pequeno { padding: 8px; font-size: .95rem; }
+
+/* Administracion */
+.tarjeta-form.admin { max-width: 1100px; }
+.admin-seccion { display: flex; flex-direction: column; gap: 8px; }
+.admin-seccion > .fila { align-items: center; }
+.admin-seccion h2 { margin: 0; }
+.tabla-scroll { overflow-x: auto; }
+.tabla-admin { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; }
+.tabla-admin th, .tabla-admin td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; white-space: nowrap; }
+.tabla-admin tr.inactivo td { color: #999; }
+.tabla-admin td.acciones { display: flex; gap: 12px; }
+.modal select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+.mando-admin { margin-left: auto; }

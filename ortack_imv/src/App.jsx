@@ -6,6 +6,8 @@ import AltaTarjeta from './paginas/AltaTarjeta'
 import BuscarTarjeta from './paginas/BuscarTarjeta'
 import DetalleTarjeta from './paginas/DetalleTarjeta'
 import PuestoMando from './paginas/PuestoMando'
+import Administracion from './paginas/Administracion'
+import { esAdmin } from './tarjeta/administracion'
 import EstadoConexion from './componentes/EstadoConexion'
 
 function Cabecera() {
@@ -22,9 +24,10 @@ function Cabecera() {
   )
 }
 
-function Protegida({ children, conEvento = true }) {
+function Protegida({ children, conEvento = true, soloAdmin = false }) {
   const { sesion } = useSesion()
   if (!sesion?.token) return <Navigate to="/login" replace />
+  if (soloAdmin && !esAdmin(sesion)) return <Navigate to="/" replace />
   if (conEvento && !sesion.evento) return <Navigate to="/" replace />
   return children
 }
@@ -40,6 +43,7 @@ export default function App() {
           <Route path="/alta" element={<Protegida><AltaTarjeta /></Protegida>} />
           <Route path="/buscar" element={<Protegida><BuscarTarjeta /></Protegida>} />
           <Route path="/mando" element={<Protegida><PuestoMando /></Protegida>} />
+          <Route path="/administracion" element={<Protegida conEvento={false} soloAdmin><Administracion /></Protegida>} />
           <Route path="/tarjeta/:id" element={<Protegida><DetalleTarjeta /></Protegida>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

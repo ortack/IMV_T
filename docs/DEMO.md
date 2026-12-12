@@ -41,7 +41,18 @@ npm run dev:https
   | `evacuacion` | Responsable de Evacuación | *Pendientes de salida* (solo víctimas con hospital y equipo asignados) |
 
   Los crea `python manage.py cargar_demo --settings=IMV_T.settings_demo`. La función de
-  otros usuarios, y su PSA, se asignan en el admin de Django (Usuarios → *Función en el IMV*). Solo
+  otros usuarios, y su PSA, se asignan en el admin de Django (Usuarios → *Función en el IMV*).
+
+## Administración
+
+El usuario `demo` (administrador) tiene un botón **Admin** en la cabecera del *Puesto de mando* que abre `/administracion`, con cuatro pestañas:
+
+- **Eventos**: crear y editar (nombre, código, lugar, nivel, coordenadas), *Activar* (desactiva los demás) y *Concluir*.
+- **PSA**: por evento, crear y editar (nombre, código, lugar, coordenadas) y activar/desactivar.
+- **Usuarios**: crear (usuario, nombre, clave), editar, cambiar la clave, asignar función y PSA, activar/desactivar y marcar como administrador.
+- **Hospitales**: crear, renombrar y activar/desactivar.
+
+No se borra nada: se desactiva. Pueden entrar los usuarios administradores y los que tienen la función *Jefe del Dispositivo Sanitario*. Solo
   hay un evento activo: al activar uno en el admin se desactivan los demás.
 
 El certificado es autofirmado: la primera vez el navegador avisa. Pulsa

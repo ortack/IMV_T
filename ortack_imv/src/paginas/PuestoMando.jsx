@@ -66,6 +66,7 @@ export default function PuestoMando() {
         <h1>{evento?.nombre || sesion.evento.nombre}</h1>
         <span>{evento?.lugar}{evento ? ` · Nivel ${evento.nivel}` : ''}</span>
         <span className={`conexion ${vivo ? 'on' : 'off'}`}>{vivo ? 'Tiempo real' : 'Reconectando…'}</span>
+        {sesion.es_admin && <Link to="/administracion" className="boton secundario pequeno mando-admin">Admin</Link>}
       </div>
 
       <div className="mando-contadores">

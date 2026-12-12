@@ -230,3 +230,69 @@ class EntradaDirectaTests(APITestCase):
             self.client.post(f"/api/tarjetas/{r.data['id']}/psa-in/", {'psa': psa.id}, format='json')
         r = self.client.get(f'/api/eventos/{e.id}/tarjetas/?en_psa=1&psa={psa1.id}')
         self.assertEqual([x['num_t'] for x in r.data], ['TASSICA-2-0911'])
+
+
+class AdministracionTests(APITestCase):
+    def setUp(self):
+        from tarjetas.models import PerfilUsuario
+        self.PerfilUsuario = PerfilUsuario
+        self.admin = User.objects.create_user('jefe', password='clave-segura-123')
+        PerfilUsuario.objects.create(usuario=self.admin, roll=Roll.objects.get(codigo='JEFE_DISPOSITIVO'))
+        self.normal = User.objects.create_user('triage', password='clave-segura-123')
+        PerfilUsuario.objects.create(usuario=self.normal, roll=Roll.objects.get(codigo='MANDO_TRIAGE'))
+        self.client.force_authenticate(self.admin)
+
+    def test_solo_administradores(self):
+        self.assertTrue(self.client.get('/api/me/').data['es_admin'])
+        self.client.force_authenticate(self.normal)
+        self.assertFalse(self.client.get('/api/me/').data['es_admin'])
+        for ruta in ('eventos', 'psas', 'usuarios', 'destinos'):
+            self.assertEqual(self.client.get(f'/api/admin/{ruta}/').status_code, 403, ruta)
+        staff = User.objects.create_user('staff', password='clave-segura-123', is_staff=True)
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.get('/api/admin/usuarios/').status_code, 200)
+
+    def test_eventos_activar_y_concluir(self):
+        a = self.client.post('/api/admin/eventos/', {'nombre': 'A', 'codigo': 'A', 'latitud': 40.4,
+                                                     'longitud': -3.7}, format='json').data
+        b = self.client.post('/api/admin/eventos/', {'nombre': 'B', 'codigo': 'B', 'latitud': 40.4,
+                                                     'longitud': -3.7, 'activo': False}, format='json').data
+        self.assertTrue(Evento.objects.get(id=a['id']).activo)
+        self.client.patch(f"/api/admin/eventos/{b['id']}/", {'activo': True}, format='json')
+        self.assertFalse(Evento.objects.get(id=a['id']).activo)
+        self.assertEqual(self.client.get('/api/me/').data['evento']['id'], b['id'])
+        r = self.client.post(f"/api/admin/eventos/{b['id']}/concluir/")
+        self.assertFalse(r.data['activo'])
+        self.assertIsNotNone(r.data['hora_conclusion'])
+        self.assertEqual(self.client.delete(f"/api/admin/eventos/{b['id']}/").status_code, 405)
+
+    def test_crear_psa(self):
+        e = Evento.objects.create(nombre='E', latitud=40.4, longitud=-3.7, codigo='E')
+        r = self.client.post('/api/admin/psas/', {'nombre': 'PSA 2', 'codigo': 'PSA2', 'evento': e.id,
+                                                  'latitud': 40.41, 'longitud': -3.69}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual([p['nombre'] for p in self.client.get(f'/api/admin/psas/?evento={e.id}').data], ['PSA 2'])
+
+    def test_crear_y_editar_usuario(self):
+        e = Evento.objects.create(nombre='E', latitud=40.4, longitud=-3.7, codigo='E')
+        psa = Psa.objects.create(nombre='PSA 1', latitud=40.4, longitud=-3.7, codigo='P1', evento=e)
+        rol = Roll.objects.get(codigo='MANDO_ASISTENCIAL')
+        self.assertEqual(self.client.post('/api/admin/usuarios/', {'username': 'x'}, format='json').status_code, 400)
+        r = self.client.post('/api/admin/usuarios/', {'username': 'medico1', 'first_name': 'Ana', 'password': 'clave123',
+                                                      'rol': rol.id, 'psa': psa.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual((r.data['rol_nombre'], r.data['psa_nombre']), (rol.nombre, 'PSA 1'))
+        self.assertNotIn('password', r.data)
+        u = User.objects.get(username='medico1')
+        self.assertTrue(u.check_password('clave123'))
+        self.client.patch(f'/api/admin/usuarios/{u.id}/', {'password': 'nueva-clave', 'psa': None,
+                                                           'is_active': False}, format='json')
+        u.refresh_from_db()
+        self.assertTrue(u.check_password('nueva-clave'))
+        self.assertFalse(u.is_active)
+        self.assertIsNone(u.perfil.psa)
+        self.assertEqual(u.perfil.roll, rol)
+
+    def test_no_puede_desactivarse_a_si_mismo(self):
+        r = self.client.patch(f'/api/admin/usuarios/{self.admin.id}/', {'is_active': False}, format='json')
+        self.assertEqual(r.status_code, 400)

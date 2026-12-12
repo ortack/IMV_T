@@ -1,11 +1,19 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import administracion, views
+
+admin_api = DefaultRouter()
+admin_api.register('eventos', administracion.EventoAdmin, basename='admin-eventos')
+admin_api.register('psas', administracion.PsaAdmin, basename='admin-psas')
+admin_api.register('usuarios', administracion.UsuarioAdmin, basename='admin-usuarios')
+admin_api.register('destinos', administracion.DestinoAdmin, basename='admin-destinos')
 
 urlpatterns = [
     path('', views.getRoutes, name='getRoutes'),
     path('login/', views.Login.as_view(), name='login'),
     path('me/', views.me, name='me'),
+    path('admin/', include(admin_api.urls)),
     path('eventos/', views.getEventos, name='getEventos'),
     path('eventos/<int:evento_id>/', views.getEvento, name='getEvento'),
     path('eventos/<int:evento_id>/tarjetas/', views.getTarjetas, name='getTarjetas'),
