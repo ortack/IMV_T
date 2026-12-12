@@ -209,6 +209,11 @@ export default function DetalleTarjeta() {
       navegar('/buscar?accion=psa-in', { replace: true })  // siguiente victima
       return
     }
+    // El Mando Asistencial, tras el alta in situ, vuelve a la lista de victimas de su PSA (su inicio)
+    if (accion === 'alta-in-situ' && sesion.rol?.codigo === 'MANDO_ASISTENCIAL') {
+      navegar('/', { replace: true })
+      return
+    }
     setT(nueva); setAccion(null); cargar()
   }
 
