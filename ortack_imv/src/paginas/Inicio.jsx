@@ -40,7 +40,9 @@ export default function Inicio() {
     )
   }
 
-  // Al abrir la app, cada funcion entra directamente en su pantalla
+  // Al abrir la app, cada funcion entra directamente en su pantalla (con la funcion ya
+  // comprobada en el servidor, no la guardada en el navegador, que puede ser antigua)
+  if (!comprobado) return <div className="tarjeta-form"><p>Cargando…</p></div>
   if (entradaPendiente()) {
     marcarEntrada()
     const ruta = rutaInicial(sesion.rol)
