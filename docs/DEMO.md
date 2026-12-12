@@ -1,0 +1,89 @@
+# Demo IMV · SUMMA 112
+
+Guía para montar y enseñar la demo de la app de gestión de un Incidente de Múltiples
+Víctimas según el procedimiento IMV del SUMMA 112.
+
+## 1. Montarla en un PC (Windows)
+
+Necesitas Python 3.10+ y Node 20+. Usa una base de datos SQLite propia
+(`imv_demo.sqlite3`), así que no toca la base de datos real.
+
+```bat
+cd C:\REPOSITORIO\IMV_T
+python -m venv .venv_demo
+.venv_demo\Scripts\pip install -r requirements.txt
+.venv_demo\Scripts\python manage.py migrate --settings=IMV_T.settings_demo
+.venv_demo\Scripts\python manage.py cargar_demo --settings=IMV_T.settings_demo
+.venv_demo\Scripts\python manage.py simular_imv --reset --victimas 40 --settings=IMV_T.settings_demo
+.venv_demo\Scripts\python manage.py runserver 0.0.0.0:8000 --settings=IMV_T.settings_demo
+```
+
+En otra ventana:
+
+```bat
+cd C:\REPOSITORIO\IMV_T\ortack_imv
+npm install
+npm run dev:https
+```
+
+- PC: https://localhost:5173
+- Móvil o tablet en la misma wifi: https://IP-DEL-PC:5173 (Vite la muestra como *Network*).
+- Usuario: `demo` / `demo1234`.
+
+El certificado es autofirmado: la primera vez el navegador avisa. Pulsa
+*Configuración avanzada → Continuar*. Hace falta HTTPS para que el móvil deje usar
+micrófono, cámara (código de barras) y GPS. Si el móvil no carga, permite Node.js en el
+firewall de Windows (red privada).
+
+Para volver a empezar con datos limpios:
+`python manage.py simular_imv --reset --victimas 40 --settings=IMV_T.settings_demo`
+(`--victimas 0 --reset` deja el evento vacío).
+
+## 2. Guion (10-15 minutos)
+
+Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con el
+**PC** proyectado (puesto de mando). Antes de empezar: `simular_imv --reset --victimas 40`.
+
+1. **Contexto (1 min).** Simulacro de descarrilamiento en Atocha, nivel 1. Hoy el
+   registro va en papel con la tarjeta Tassica; la app sigue la misma tarjeta y el
+   mismo procedimiento IMV del SUMMA 112.
+2. **Puesto de mando (2 min).** PC → *Puesto de mando*. Contadores por color, mapa con
+   víctimas y PSA, lista por prioridad con tiempo de espera (en rojo si un rojo o
+   amarillo lleva más de 30 min), reparto por hospital y últimas evacuaciones.
+3. **1er triage en el foco (3 min).** Móvil → función *Mando de Triage* → *Nueva tarjeta*.
+   - Escanear el código de barras de una tarjeta Tassica (o escribir el número).
+   - START guiado: «¿Camina?» No → «¿No respira…?» No → «¿FR > 30?» Sí → **Rojo, paso 4**.
+   - Marcar *Control de hemorragias*, sexo, grupo de edad. El GPS se rellena solo.
+   - *Registrar*. **En el PC aparece al instante** en el mapa y en la lista.
+4. **Dictado por voz (2 min).** *Nueva tarjeta* → 🎤 *Dictar* y decir:
+   «Tarjeta doscientos doce, no camina, respira más de treinta, mujer embarazada,
+   treinta años, hemorragia». El formulario se rellena solo. *Registrar*.
+5. **Sin conexión (1 min).** Poner el móvil en modo avión, registrar otra tarjeta:
+   queda guardada en el móvil («1 por enviar»). Quitar el modo avión: se envía sola
+   y aparece en el PC.
+6. **Recorrido en el PSA (3 min).** Buscar la tarjeta del paso 3 → *Entrada en PSA*
+   (filiación) → *2º triage* (P1 / T1, constantes, Glasgow) → *Evacuar* (hospital,
+   SVA, indicativo). En el PC pasa a *Últimas evacuaciones* y al reparto por hospital.
+   *Llegada al hospital* la marca con ✓.
+7. **Trazabilidad (1 min).** En la ficha, *Historial*: quién hizo cada paso, con qué
+   función y a qué hora.
+8. **Cierre (1 min).** Siguiente fase: app instalable en Android/iOS (Capacitor) con
+   dictado nativo sin conexión, informe final del incidente y gestión de recursos.
+
+## 3. Comprobaciones antes de la demo
+
+- [ ] `simular_imv --reset` ejecutado y el PC muestra datos.
+- [ ] Móvil en la misma wifi, abre `https://IP-DEL-PC:5173` y acepta el certificado.
+- [ ] El navegador del móvil tiene permiso de micrófono, cámara y ubicación.
+- [ ] Dictado: si sale «se puede descargar para usar sin conexión», pulsar *Descargar*
+      con wifi antes de la demo (Chrome reciente). Si no hay dictado, se puede escribir la frase.
+- [ ] Las teselas del mapa necesitan internet en el PC.
+- [ ] Tarjetas Tassica físicas a mano para escanear.
+
+## 4. Limitaciones conocidas
+
+- El dictado sin conexión depende del navegador (Chrome/Edge recientes con el paquete de
+  español descargado). Con la app empaquetada con Capacitor usará el reconocedor del sistema.
+- El lector de código de barras usa `BarcodeDetector` (Chrome Android). En iPhone se
+  escribe el número; con Capacitor se usará un lector nativo.
+- Los roles se eligen al entrar; todavía no limitan qué acciones puede hacer cada usuario.
