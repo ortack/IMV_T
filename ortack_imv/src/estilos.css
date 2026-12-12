@@ -120,3 +120,4 @@ main:has(.mando) { max-width: none; }
 .modal select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
 .mando-admin { margin-left: auto; }
 .icono-hospital { background: #1565c0; color: #fff; font-weight: 800; font-size: 13px; text-align: center; line-height: 24px; border-radius: 4px; }
+.admin-cabecera { align-items: center; } .admin-cabecera h1 { margin: 0; } .admin-cabecera > .boton { flex: 0 0 auto; }

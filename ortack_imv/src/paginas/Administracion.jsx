@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useSesion } from '../sesion'
 import { datosSesion } from '../tarjeta/entrada'
@@ -130,7 +131,10 @@ export default function Administracion() {
 
   return (
     <div className="tarjeta-form admin">
-      <h1>Administración</h1>
+      <div className="fila admin-cabecera">
+        <h1>Administración</h1>
+        <Link to="/mando" className="boton secundario pequeno">Volver al mapa</Link>
+      </div>
       <div className="pestanas">
         {PESTANAS.map((p) => <button key={p} type="button" className={pestana === p ? 'activa' : ''} onClick={() => setPestana(p)}>{p}</button>)}
       </div>
