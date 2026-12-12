@@ -183,8 +183,8 @@ def getRoles(request):
 
 @api_view(['GET'])
 def getTarjetas(request, evento_id):
-    tarjetas = (Tarjeta.objects.filter(evento=evento_id).select_related('psa', 'patologia', 'traslada_a')
-                .prefetch_related('ambulancias').order_by('-id'))
+    tarjetas = (Tarjeta.objects.filter(evento=evento_id).select_related('psa', 'patologia', 'traslada_a', 'ambulancia')
+                .order_by('-id'))
     if request.GET.get('estado'):
         tarjetas = tarjetas.filter(estado_traslado__in=request.GET['estado'].split(','))
     if request.GET.get('triaje'):

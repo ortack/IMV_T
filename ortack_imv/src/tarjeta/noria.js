@@ -1,4 +1,5 @@
-// Noria de ambulancias
+// Noria de ambulancias. Una ambulancia puede llevar varios pacientes en el mismo viaje (hasta sus plazas);
+// las plazas son un maximo: puede salir con menos.
 
 export const ESTADO_AMBULANCIA = {
   EN_NORIA: 'En noria',
@@ -7,16 +8,38 @@ export const ESTADO_AMBULANCIA = {
   TRASLADANDO: 'Trasladando',
 }
 
-// Ambulancias que se pueden elegir al asignar la evacuacion: las libres en la noria del tipo pedido
-// (la que ya llevara asignada esta victima tambien vale). La primera es la que mas tiempo lleva esperando.
-export function ambulanciasElegibles(enNoria, tipo, actual = null) {
-  const libres = enNoria.filter((a) => a.tipo_recurso === tipo)
-  return actual && actual.tipo_recurso === tipo && !libres.some((a) => a.id === actual.id) ? [actual, ...libres] : libres
+// Plazas por defecto al dar entrada (se pueden cambiar)
+export const plazasPorTipo = (tipo) => (tipo === 'SVB' ? 2 : 1)
+
+const ocupadas = (a) => a.pacientes?.length || 0
+export const plazasLibres = (a) => (a.plazas || 1) - ocupadas(a)
+
+// Ambulancias que se pueden elegir para una victima: del tipo pedido, que no hayan salido del PSA y con plaza
+// (la que ya llevara a esta victima tambien vale). Primero las libres en noria, por orden de llegada.
+export function ambulanciasElegibles(lista, tipo, actual = null) {
+  const actualId = actual?.id ?? actual
+  const vale = (a) => a.tipo_recurso === tipo && ['EN_NORIA', 'ASIGNADA', 'HACIA_PSA'].includes(a.estado)
+    && (plazasLibres(a) > 0 || a.id === actualId)
+  const elegibles = lista.filter(vale)
+  const enNoria = elegibles.filter((a) => a.estado === 'EN_NORIA')
+  const conPacientes = elegibles.filter((a) => a.estado !== 'EN_NORIA')
+  const resultado = [...enNoria, ...conPacientes]
+  if (actual?.id && actual.tipo_recurso === tipo && !resultado.some((a) => a.id === actual.id)) resultado.unshift(actual)
+  return resultado
 }
 
-export function ambulanciaSugerida(enNoria, tipo, actual = null) {
-  return ambulanciasElegibles(enNoria, tipo, actual)[0]?.id ?? null
+export function ambulanciaSugerida(lista, tipo, actual = null) {
+  return ambulanciasElegibles(lista, tipo, actual)[0]?.id ?? null
 }
+
+export function etiquetaAmbulancia(a) {
+  const n = ocupadas(a)
+  const plazas = n ? `${n}/${a.plazas} plazas ocupadas` : `${a.plazas} ${a.plazas === 1 ? 'plaza' : 'plazas'}`
+  return `${a.indicativo} · ${plazas}${a.estado === 'HACIA_PSA' ? ' · en camino' : ''}`
+}
+
+// Pacientes de la ambulancia que el Responsable de Noria aun tiene que comunicarle
+export const porAvisar = (a) => (a.pacientes || []).filter((p) => p.fase_evacuacion === 'AMBULANCIA_ASIGNADA')
 
 // Sustituye o anade la ambulancia recibida en tiempo real
 export function fusionarAmbulancia(lista, a) {

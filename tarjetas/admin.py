@@ -40,5 +40,5 @@ admin.site.register(PerfilUsuario)
 
 @admin.register(Ambulancia)
 class AmbulanciaAdmin(admin.ModelAdmin):
-    list_display = ('indicativo', 'tipo_recurso', 'estado', 'tarjeta', 'evento', 'hora_llegada_noria')
+    list_display = ('indicativo', 'tipo_recurso', 'plazas', 'estado', 'evento', 'hora_llegada_noria')
     list_filter = ('evento', 'estado', 'tipo_recurso')

@@ -90,7 +90,11 @@ export default function PuestoMando() {
       <p className="mando-noria">Traslados: {Object.entries(FASE).map(([f, nombre]) => `${nombre} ${tarjetas.filter((t) => t.fase_evacuacion === f).length}`).join(' · ')}
         {` · Evacuados ${tarjetas.filter((t) => ['EVACUADO', 'EN_HOSPITAL'].includes(t.estado_traslado)).length}`}</p>
       <p className="mando-noria">Ambulancias: {Object.entries(contarAmbulancias(ambulancias))
-        .map(([e, n]) => `${ESTADO_AMBULANCIA[e].replace(': avisar', '')} ${n}`).join(' · ')}</p>
+        .map(([e, n]) => `${ESTADO_AMBULANCIA[e].replace(': avisar', '')} ${n}`).join(' · ')}
+        {(() => {
+          const enUso = ambulancias.filter((a) => ['ASIGNADA', 'HACIA_PSA'].includes(a.estado))
+          return enUso.length ? ` · Plazas ocupadas ${enUso.reduce((n, a) => n + (a.pacientes?.length || 0), 0)}/${enUso.reduce((n, a) => n + a.plazas, 0)}` : ''
+        })()}</p>
       <div className="mando-estados">
         {Object.entries(ESTADO).map(([codigo, nombre]) => (
           <span key={codigo}><strong>{porEstado[codigo] || 0}</strong> {nombre}</span>

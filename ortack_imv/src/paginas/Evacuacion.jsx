@@ -7,10 +7,11 @@ import { useAlarma } from '../componentes/Alarma'
 import { useEnVivo } from '../componentes/enVivo'
 import { TIPO_RECURSO, colorDe } from '../tarjeta/constantes'
 import { FASE } from '../tarjeta/evacuacion'
-import { ambulanciaSugerida, ambulanciasElegibles } from '../tarjeta/noria'
+import { ambulanciaSugerida, ambulanciasElegibles, etiquetaAmbulancia } from '../tarjeta/noria'
 import { ConfirmarSalida } from './BuscarTarjeta'
 
-// Ventana para elegir la ambulancia de la noria (del tipo que pidio el Mando Asistencial, se puede cambiar)
+// Ventana para elegir la ambulancia (del tipo que pidio el Mando Asistencial, se puede cambiar): una libre en
+// la noria o una que aun no ha salido del PSA y tiene plazas libres (lleva varios pacientes en el viaje)
 function AsignarAmbulancia({ tarjeta, noria, onCancelar, onHecho }) {
   const [tipo, setTipo] = useState(tarjeta.tipo_recurso || 'SVB')
   const [ambulancia, setAmbulancia] = useState(() => ambulanciaSugerida(noria, tarjeta.tipo_recurso || 'SVB'))
@@ -42,10 +43,10 @@ function AsignarAmbulancia({ tarjeta, noria, onCancelar, onHecho }) {
         </p>
         <p className="modal-destino">Hospital: <strong>{tarjeta.traslada_a_nombre}</strong></p>
         <Opciones opciones={TIPO_RECURSO} valor={tipo} onChange={cambiarTipo} />
-        <p>Ambulancias en la noria</p>
+        <p>Ambulancias con plaza</p>
         {elegibles.length
-          ? <Opciones opciones={elegibles.map((a) => ({ codigo: a.id, nombre: a.indicativo }))} valor={ambulancia} onChange={setAmbulancia} />
-          : <p className="aviso">No hay {tipo} libres en la noria.</p>}
+          ? <Opciones opciones={elegibles.map((a) => ({ codigo: a.id, nombre: etiquetaAmbulancia(a) }))} valor={ambulancia} onChange={setAmbulancia} />
+          : <p className="aviso">No hay {tipo} con plazas libres.</p>}
         {error && <p className="error">{error}</p>}
         <button className="principal" disabled={enviando || !ambulancia} onClick={confirmar}>{enviando ? 'Guardando…' : 'Asignar ambulancia'}</button>
         <button className="secundario" disabled={enviando} onClick={onCancelar}>Cancelar</button>
@@ -88,7 +89,7 @@ export default function Evacuacion() {
     const viejas = (l) => [...l].reverse()
     api(`eventos/${eventoId}/tarjetas/?fase=HOSPITAL_ASIGNADO`).then((l) => setPorAsignar(viejas(l))).catch(() => {})
     api(`eventos/${eventoId}/tarjetas/?fase=AMBULANCIA_ASIGNADA,AMBULANCIA_EN_CAMINO`).then((l) => setPorSalir(viejas(l))).catch(() => {})
-    api(`eventos/${eventoId}/ambulancias/?estado=EN_NORIA`).then(setNoria).catch(() => {})
+    api(`eventos/${eventoId}/ambulancias/?estado=EN_NORIA,ASIGNADA,HACIA_PSA`).then(setNoria).catch(() => {})
   }, [eventoId])
   useEffect(() => { cargar() }, [cargar])
   const vivo = useEnVivo(eventoId, (d) => { if (d.tarjeta || d.ambulancia) cargar() }, cargar)
@@ -109,7 +110,7 @@ export default function Evacuacion() {
       {ok && <p className="ok">{ok}</p>}
 
       <h2>Asignar ambulancia ({porAsignar.length})</h2>
-      <p className="nota">{noria.length} ambulancias libres en la noria</p>
+      <p className="nota">{noria.filter((a) => a.estado === 'EN_NORIA').length} ambulancias libres en la noria</p>
       {!porAsignar.length && <p className="nota">Ninguna víctima con hospital asignado esperando ambulancia.</p>}
       <Lista tarjetas={porAsignar} alarma={alarma} onAbrir={abrir('ambulancia')}
         detalle={(t) => [t.traslada_a_nombre, t.tipo_recurso && `pide ${t.tipo_recurso}`, t.psa_nombre].filter(Boolean).join(' · ')} />
@@ -124,7 +125,8 @@ export default function Evacuacion() {
       {abierta?.modo === 'ambulancia' && <AsignarAmbulancia tarjeta={abierta.t} noria={noria} onCancelar={() => setAbierta(null)}
         onHecho={hecho((t) => `${t.traslada_por} asignada a ${t.num_t}: avisado el Responsable de Noria`)} />}
       {abierta?.modo === 'salida' && <ConfirmarSalida tarjeta={abierta.t} onCancelar={() => setAbierta(null)}
-        onHecho={hecho((t) => `${t.num_t} ha salido hacia ${t.traslada_a_nombre} (${t.traslada_por})`)} />}
+        companeros={abierta.t.ambulancia ? porSalir.filter((x) => x.id !== abierta.t.id && x.ambulancia?.id === abierta.t.ambulancia.id) : []}
+        onHecho={hecho((t) => `${t.traslada_por} ha salido hacia el hospital`)} />}
     </div>
   )
 }

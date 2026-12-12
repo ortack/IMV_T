@@ -168,6 +168,8 @@ class Tarjeta(models.Model):
         ('AMBULANCIA_EN_CAMINO', 'Ambulancia en camino al PSA'),
     )
     fase_evacuacion = models.CharField(max_length=24, choices=FASE_EVACUACION, blank=True)
+    # Ambulancia que la lleva (una ambulancia puede llevar varios pacientes en el mismo viaje)
+    ambulancia = models.ForeignKey('Ambulancia', models.SET_NULL, blank=True, null=True, related_name='pacientes')
 
     # PSA y 2o triage
     psa = models.ForeignKey(Psa, models.DO_NOTHING, db_column='psa', blank=True, null=True)
@@ -286,7 +288,8 @@ class Ambulancia(models.Model):
     indicativo = models.CharField(max_length=50)
     tipo_recurso = models.CharField(max_length=12, choices=Tarjeta.TIPO_RECURSO)
     estado = models.CharField(max_length=12, choices=ESTADO, default='EN_NORIA')
-    tarjeta = models.ForeignKey(Tarjeta, models.SET_NULL, blank=True, null=True, related_name='ambulancias')
+    plazas = models.PositiveSmallIntegerField(default=1)  # pacientes que puede llevar en un viaje
+    viajes = models.PositiveSmallIntegerField(default=0)  # viajes al hospital hechos en el evento
     hora_llegada_noria = models.DateTimeField(default=timezone.now)
     hora_asignada = models.DateTimeField(blank=True, null=True)
     hora_hacia_psa = models.DateTimeField(blank=True, null=True)
@@ -296,8 +299,14 @@ class Ambulancia(models.Model):
         ordering = ['hora_llegada_noria']
         constraints = [models.UniqueConstraint(fields=['evento', 'indicativo'], name='ambulancia_unica_por_evento')]
 
+    PLAZAS_POR_TIPO = {'SVB': 2}
+
     def __str__(self):
         return f'{self.indicativo} ({self.tipo_recurso})'
+
+    def a_bordo(self):
+        """Pacientes de este viaje que aun no han salido del PSA."""
+        return self.pacientes.filter(estado_traslado='PENDIENTE_EVACUACION')
 
 
 def mover_victima(tarjeta, lugar):

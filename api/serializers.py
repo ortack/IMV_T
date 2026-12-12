@@ -55,12 +55,10 @@ class TarjetasSerializer(serializers.ModelSerializer):
 
     def get_ambulancia(self, tarjeta):
         """Ambulancia de la noria que lleva (o va a llevar) a la victima: {id, indicativo, estado}."""
-        if not tarjeta.pk:
+        a = tarjeta.ambulancia if tarjeta.pk else None
+        if a is None:
             return None
-        for a in tarjeta.ambulancias.all():
-            if a.estado in ('ASIGNADA', 'HACIA_PSA', 'TRASLADANDO'):
-                return {'id': a.id, 'indicativo': a.indicativo, 'tipo_recurso': a.tipo_recurso, 'estado': a.estado}
-        return None
+        return {'id': a.id, 'indicativo': a.indicativo, 'tipo_recurso': a.tipo_recurso, 'estado': a.estado}
         read_only_fields = ['hora_ini', 'psa_in', 'psa_out', 'dest_in', 'hora_fin', 'estado_traslado', 'triaje']
 
 

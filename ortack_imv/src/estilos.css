@@ -138,3 +138,4 @@ main:has(.mando) { max-width: none; }
 @keyframes parpadeo { 50% { opacity: .55; } }
 .lista-tarjetas .nuevo, .lista-tarjetas li.nuevo > a { outline: 3px solid #c62828; }
 .fase { font-size: .8rem; background: #fff3e0; color: #8a4b00; border-radius: 6px; padding: 1px 6px; }
+.noria-paciente { display: flex; gap: 8px; align-items: center; margin-top: 4px; }

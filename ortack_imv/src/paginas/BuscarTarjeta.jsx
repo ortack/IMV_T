@@ -11,7 +11,9 @@ import { ocupacionPsa } from '../tarjeta/camas'
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
 // Ventana para que el Responsable de Evacuacion confirme quien lo evacua y que sale
-export function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
+// companeros: otros pacientes de la misma ambulancia que aun no han salido (salen todos juntos por defecto)
+export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [] }) {
+  const [todos, setTodos] = useState(true)
   const [recurso, setRecurso] = useState(tarjeta.tipo_recurso || '')
   const [indicativo, setIndicativo] = useState(tarjeta.traslada_por || '')
   const [error, setError] = useState('')
@@ -22,9 +24,9 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
     setEnviando(true)
     setError('')
     try {
-      onHecho(await api(`tarjetas/${tarjeta.id}/salida/`, {
-        metodo: 'POST', datos: { tipo_recurso: recurso, traslada_por: indicativo.trim() },
-      }))
+      const datos = { tipo_recurso: recurso, traslada_por: indicativo.trim() }
+      for (const c of todos ? companeros : []) await api(`tarjetas/${c.id}/salida/`, { metodo: 'POST', datos })
+      onHecho(await api(`tarjetas/${tarjeta.id}/salida/`, { metodo: 'POST', datos }))
     } catch (e) {
       setError(e.message)
       setEnviando(false)
@@ -41,13 +43,17 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
           {tarjeta.prioridad_evacuacion && <small>{tarjeta.prioridad_evacuacion}</small>}
         </p>
         {tarjeta.filiacion && <p>{tarjeta.filiacion}</p>}
+        {companeros.length > 0 && (
+          <label className="check"><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} />
+            Salen también los otros pacientes de {tarjeta.traslada_por}: {companeros.map((c) => `${c.num_t} → ${c.traslada_a_nombre}`).join(', ')}</label>
+        )}
         <p className="modal-destino">Hospital: <strong>{tarjeta.traslada_a_nombre}</strong></p>
         <p>¿Quién lo evacua?</p>
         <Opciones opciones={TIPO_RECURSO} valor={recurso} onChange={setRecurso} />
         <label>Indicativo<input value={indicativo} onChange={(e) => setIndicativo(e.target.value)} placeholder="UVI 12" /></label>
         {error && <p className="error">{error}</p>}
         <button className="principal" disabled={enviando || !recurso || !indicativo.trim()} onClick={confirmar}>
-          {enviando ? 'Guardando…' : 'Confirmar salida hacia el hospital'}
+          {enviando ? 'Guardando…' : todos && companeros.length ? `Confirmar salida de los ${companeros.length + 1} pacientes` : 'Confirmar salida hacia el hospital'}
         </button>
         <button className="secundario" disabled={enviando} onClick={onCancelar}>Cancelar</button>
       </div>

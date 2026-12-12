@@ -382,11 +382,12 @@ class NoriaTests(APITestCase):
         self.assertEqual((r.data['traslada_por'], r.data['tipo_recurso']), ('UVI 7', 'SVA'))
         self.assertEqual(r.data['ambulancia']['estado'], 'ASIGNADA')
         a = self.client.get(f'/api/eventos/{self.e.id}/ambulancias/?estado=ASIGNADA').data
-        self.assertEqual((a[0]['tarjeta_num'], a[0]['hospital']), ('TASSICA-2-0931', 'H. A'))
-        # otra victima no puede llevarse la misma ambulancia
+        self.assertEqual([(p['num_t'], p['hospital']) for p in a[0]['pacientes']], [('TASSICA-2-0931', 'H. A')])
+        # una SVA tiene 1 plaza: no cabe otra victima en este viaje
         otra = self._en_psa('TASSICA-2-0932')
         r = self.client.post(f'/api/tarjetas/{otra}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb}, format='json')
         self.assertEqual(r.status_code, 409)
+        self.assertIn('plazas', r.data['detail'])
         self.assertEqual(self.client.post(f'/api/ambulancias/{amb}/vuelve-noria/').status_code, 409)
         r = self.client.post(f'/api/ambulancias/{amb}/hacia-psa/')
         self.assertEqual(r.data['estado'], 'HACIA_PSA')
@@ -395,13 +396,69 @@ class NoriaTests(APITestCase):
         r = self.client.post(f'/api/tarjetas/{tid}/salida/', {}, format='json')
         self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
         r = self.client.post(f'/api/ambulancias/{amb}/vuelve-noria/')
-        self.assertEqual((r.data['estado'], r.data['tarjeta']), ('EN_NORIA', None))
+        self.assertEqual((r.data['estado'], r.data['pacientes'], r.data['viajes']), ('EN_NORIA', [], 1))
         # la misma ambulancia recoge otra victima en el mismo evento; la primera conserva quien la llevo
         r = self.client.post(f'/api/tarjetas/{otra}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb}, format='json')
         self.assertEqual((r.status_code, r.data['traslada_por']), (200, 'UVI 7'))
         self.assertEqual(self.client.get(f'/api/tarjetas/{tid}/').data['traslada_por'], 'UVI 7')
         lista = self.client.get(f'/api/eventos/{self.e.id}/ambulancias/').data
         self.assertEqual((len(lista), lista[0]['traslados']), (1, 1))
+
+    def _evacuar(self, tid, amb):
+        return self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb},
+                                format='json')
+
+    def _ambulancia(self, amb):
+        return next(a for a in self.client.get(f'/api/eventos/{self.e.id}/ambulancias/').data if a['id'] == amb)
+
+    def test_varios_pacientes_en_un_viaje(self):
+        r = self._entrada('SVB 9', 'SVB')
+        self.assertEqual(r.data['plazas'], 2)  # por defecto, 2 plazas en una SVB
+        amb = r.data['id']
+        t1, t2, t3 = self._en_psa('TASSICA-2-0951'), self._en_psa('TASSICA-2-0952'), self._en_psa('TASSICA-2-0953')
+        self.assertEqual(self._evacuar(t1, amb).status_code, 200)
+        self.client.post(f'/api/ambulancias/{amb}/hacia-psa/')  # va de camino con un paciente
+        # aun no ha salido: se le puede anadir otro paciente y noria debe avisarla otra vez
+        r = self._evacuar(t2, amb)
+        self.assertEqual((r.status_code, r.data['fase_evacuacion']), (200, 'AMBULANCIA_ASIGNADA'))
+        self.assertEqual(self._evacuar(t3, amb).status_code, 409)  # sin plazas libres
+        self.assertEqual(len(self._ambulancia(amb)['pacientes']), 2)
+        r = self.client.post(f'/api/ambulancias/{amb}/hacia-psa/')
+        self.assertEqual({p['fase_evacuacion'] for p in r.data['pacientes']}, {'AMBULANCIA_EN_CAMINO'})
+        # sale uno: la ambulancia sigue en el PSA hasta que salen todos sus pacientes
+        self.client.post(f'/api/tarjetas/{t1}/salida/', {}, format='json')
+        self.assertEqual(self._ambulancia(amb)['estado'], 'HACIA_PSA')
+        r = self.client.post(f'/api/tarjetas/{t2}/salida/', {}, format='json')
+        self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
+        a = self._ambulancia(amb)
+        self.assertEqual((len(a['pacientes']), a['viajes'], a['traslados']), (2, 1, 2))
+
+    def test_viaje_con_plazas_libres(self):
+        amb = self._entrada('SVB 8', 'SVB').data['id']  # 2 plazas, sale con un solo paciente
+        t = self._en_psa('TASSICA-2-0961')
+        self._evacuar(t, amb)
+        self.assertEqual(self.client.post(f'/api/ambulancias/{amb}/hacia-psa/').status_code, 200)
+        r = self.client.post(f'/api/tarjetas/{t}/salida/', {}, format='json')
+        self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
+
+    def test_plazas_al_dar_entrada(self):
+        r = self.client.post(f'/api/eventos/{self.e.id}/ambulancias/', {'indicativo': 'SVB 7', 'tipo_recurso': 'SVB',
+                                                                         'plazas': 3}, format='json')
+        self.assertEqual(r.data['plazas'], 3)
+        r = self.client.post(f'/api/eventos/{self.e.id}/ambulancias/', {'indicativo': 'SVB 6', 'tipo_recurso': 'SVB',
+                                                                         'plazas': 0}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_exitus_libera_solo_su_plaza(self):
+        amb = self._entrada('SVB 5', 'SVB').data['id']
+        t1, t2 = self._en_psa('TASSICA-2-0971'), self._en_psa('TASSICA-2-0972')
+        self._evacuar(t1, amb)
+        self._evacuar(t2, amb)
+        self.client.post(f'/api/tarjetas/{t1}/exitus/', {}, format='json')
+        a = self._ambulancia(amb)
+        self.assertEqual((a['estado'], [p['num_t'] for p in a['pacientes']]), ('ASIGNADA', ['TASSICA-2-0972']))
+        self.client.post(f'/api/tarjetas/{t2}/alta-in-situ/', {}, format='json')
+        self.assertEqual(self._ambulancia(amb)['estado'], 'EN_NORIA')
 
     def test_cambiar_de_ambulancia_y_exitus_la_liberan(self):
         a1, a2 = self._entrada('SVB 1', 'SVB').data['id'], self._entrada('SVB 2', 'SVB').data['id']

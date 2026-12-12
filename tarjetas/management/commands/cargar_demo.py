@@ -88,12 +88,15 @@ class Command(BaseCommand):
             return
         ahora = timezone.now()
         for indicativo, tipo in AMBULANCIAS_NORIA:
-            Ambulancia.objects.create(evento=evento, indicativo=indicativo, tipo_recurso=tipo)
+            Ambulancia.objects.create(evento=evento, indicativo=indicativo, tipo_recurso=tipo,
+                                      plazas=Ambulancia.PLAZAS_POR_TIPO.get(tipo, 1))
         pendientes = Tarjeta.objects.filter(evento=evento, estado_traslado='PENDIENTE_EVACUACION',
                                             traslada_a__isnull=False).exclude(traslada_por='')
         for i, t in enumerate(pendientes):
-            Ambulancia.objects.get_or_create(
+            tipo = t.tipo_recurso or 'SVB'
+            t.ambulancia, _ = Ambulancia.objects.get_or_create(
                 evento=evento, indicativo=t.traslada_por,
-                defaults={'tipo_recurso': t.tipo_recurso or 'SVB', 'tarjeta': t, 'hora_asignada': ahora,
+                defaults={'tipo_recurso': tipo, 'plazas': Ambulancia.PLAZAS_POR_TIPO.get(tipo, 1), 'hora_asignada': ahora,
                           'estado': 'HACIA_PSA' if i % 2 else 'ASIGNADA', 'hora_hacia_psa': ahora if i % 2 else None})
+            t.save(update_fields=['ambulancia'])
         self.stdout.write(f'Ambulancias: {Ambulancia.objects.filter(evento=evento).count()}')
