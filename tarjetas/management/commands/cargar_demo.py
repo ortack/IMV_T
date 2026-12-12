@@ -10,7 +10,8 @@ from tarjetas.models import Destino, Evento, Patologia, PerfilUsuario, Psa, Roll
 
 # Usuarios de la demo con su funcion (misma clave que el usuario principal)
 USUARIOS_FUNCION = [('triage', 'MANDO_TRIAGE'), ('asistencial', 'MANDO_ASISTENCIAL'),
-                    ('registro', 'REGISTRO_FILIACION'), ('evacuacion', 'RESPONSABLE_EVACUACION')]
+                    ('registro', 'REGISTRO_FILIACION'), ('entrada_psa', 'ENTRADA_PSA'),
+                    ('evacuacion', 'RESPONSABLE_EVACUACION')]
 HOSPITALES = ['H. 12 de Octubre', 'H. Gregorio Maranon', 'H. La Paz', 'H. Clinico San Carlos', 'H. Ramon y Cajal']
 PATOLOGIAS = ['Politraumatismo', 'TCE', 'Trauma toracico', 'Trauma abdominal', 'Quemado', 'Fractura de miembro',
               'Crisis de ansiedad', 'Inhalacion de humo']

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, urlWebSocket } from '../api'
 import { useSesion } from '../sesion'
 import { ESTADO, TIPO_RECURSO, colorDe } from '../tarjeta/constantes'
-import { avisoSalida, esEvacuacion } from '../tarjeta/evacuacion'
+import { avisoPsa, avisoSalida, esEvacuacion } from '../tarjeta/evacuacion'
 import LectorCodigo, { lectorDisponible } from '../componentes/LectorCodigo'
 import Opciones from '../componentes/Opciones'
+
+const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
 // Ventana para que el Responsable de Evacuacion confirme quien lo evacua y que sale
 function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
@@ -55,7 +57,10 @@ function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
 export default function BuscarTarjeta() {
   const { sesion } = useSesion()
   const navegar = useNavigate()
-  const evacuacion = esEvacuacion(sesion.rol)
+  const [params] = useSearchParams()
+  // ?accion=psa-in: "Llegada al PSA", solo victimas con el 1er triage; al elegir una se abre su entrada al PSA
+  const llegadaPsa = params.get('accion') === 'psa-in'
+  const evacuacion = !llegadaPsa && esEvacuacion(sesion.rol)
   const [num, setNum] = useState('')
   const [camara, setCamara] = useState(false)
   const [error, setError] = useState('')
@@ -64,30 +69,39 @@ export default function BuscarTarjeta() {
   const [confirmando, setConfirmando] = useState(null)
 
   // El Responsable de Evacuacion solo ve las que ya tienen hospital y equipo asignados
-  const ruta = evacuacion
-    ? `eventos/${sesion.evento.id}/tarjetas/?estado=PENDIENTE_EVACUACION&asignadas=1`
-    : `eventos/${sesion.evento.id}/tarjetas/?activas=1`
+  const ruta = llegadaPsa
+    ? `eventos/${sesion.evento.id}/tarjetas/?estado=TRIADO`
+    : evacuacion
+      ? `eventos/${sesion.evento.id}/tarjetas/?estado=PENDIENTE_EVACUACION&asignadas=1`
+      : `eventos/${sesion.evento.id}/tarjetas/?activas=1`
   const cargar = useCallback(() => { api(ruta).then(setTarjetas).catch(() => {}) }, [ruta])
   useEffect(() => { cargar() }, [cargar])
 
-  // En evacuacion la lista cambia cuando otro equipo asigna un traslado: se refresca sola
+  // Estas listas cambian cuando otros equipos registran victimas o asignan traslados: se refrescan solas
+  const tiempoReal = evacuacion || llegadaPsa
   useEffect(() => {
-    if (!evacuacion) return undefined
+    if (!tiempoReal) return undefined
     let ws
     try {
       ws = new WebSocket(urlWebSocket(sesion.evento.id))
       ws.onmessage = () => cargar()
     } catch { /* sin tiempo real */ }
     return () => ws?.close()
-  }, [evacuacion, sesion.evento.id, cargar])
+  }, [tiempoReal, sesion.evento.id, cargar])
 
   const abrir = useCallback((t) => {
+    if (llegadaPsa) {
+      const aviso = avisoPsa(t)
+      if (aviso) setError(`${t.num_t}: ${aviso}`)
+      else navegar(`/tarjeta/${t.id}?accion=psa-in`)
+      return
+    }
     if (!evacuacion) { navegar(`/tarjeta/${t.id}`); return }
     const aviso = avisoSalida(t)
     if (aviso) { setError(`${t.num_t}: ${aviso}`); return }
     setOk('')
     setConfirmando(t)
-  }, [evacuacion, navegar])
+  }, [llegadaPsa, evacuacion, navegar])
 
   const buscar = useCallback(async (valor) => {
     setError('')
@@ -119,7 +133,9 @@ export default function BuscarTarjeta() {
       {camara && <LectorCodigo onLeido={leido} onCerrar={() => setCamara(false)} />}
       {error && <p className="error">{error}</p>}
       {ok && <p className="ok">{ok}</p>}
-      <h2>{evacuacion ? `Pendientes de salida (${filtradas.length})` : `Víctimas activas (${filtradas.length})`}</h2>
+      <h2>{llegadaPsa ? `Llegada al PSA (${filtradas.length})`
+        : evacuacion ? `Pendientes de salida (${filtradas.length})` : `Víctimas activas (${filtradas.length})`}</h2>
+      {llegadaPsa && filtradas.length === 0 && <p className="nota">No hay víctimas pendientes de entrar en el PSA.</p>}
       {evacuacion && filtradas.length === 0 && <p className="nota">No hay víctimas con evacuación asignada.</p>}
       <ul className="lista-tarjetas">
         {filtradas.map((t) => {
@@ -127,13 +143,14 @@ export default function BuscarTarjeta() {
           const contenido = <>
             <span className="chip" style={{ background: c.fondo, color: c.texto }}>{c.nombre}</span>
             <strong>{t.num_t}</strong>
-            <small>{evacuacion ? `${t.traslada_a_nombre} · ${t.traslada_por}` : ESTADO[t.estado_traslado]}</small>
+            <small>{evacuacion ? `${t.traslada_a_nombre} · ${t.traslada_por}`
+              : llegadaPsa ? `1er triage ${hora(t.hora_ini)}` : ESTADO[t.estado_traslado]}</small>
           </>
           return (
             <li key={t.id}>
               {evacuacion
                 ? <a href={`/tarjeta/${t.id}`} onClick={(e) => { e.preventDefault(); abrir(t) }}>{contenido}</a>
-                : <Link to={`/tarjeta/${t.id}`}>{contenido}</Link>}
+                : <Link to={llegadaPsa ? `/tarjeta/${t.id}?accion=psa-in` : `/tarjeta/${t.id}`}>{contenido}</Link>}
             </li>
           )
         })}

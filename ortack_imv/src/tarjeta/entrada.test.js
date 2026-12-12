@@ -8,6 +8,9 @@ describe('rutaInicial', () => {
   it('mando de triage entra en el alta de tarjeta', () => {
     expect(rutaInicial({ codigo: 'MANDO_TRIAGE' })).toBe('/alta')
   })
+  it('entrada al PSA entra en el buscador de llegada al PSA', () => {
+    expect(rutaInicial({ codigo: 'ENTRADA_PSA' })).toBe('/buscar?accion=psa-in')
+  })
   it('responsable de evacuacion entra en el buscador', () => {
     expect(rutaInicial({ codigo: 'RESPONSABLE_EVACUACION' })).toBe('/buscar')
   })

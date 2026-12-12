@@ -14,3 +14,12 @@ export function avisoSalida(t) {
 }
 
 export const esEvacuacion = (rol) => rol?.codigo === 'RESPONSABLE_EVACUACION'
+
+// Llegada al PSA: solo las victimas con el 1er triage hecho (aun no han entrado)
+export const pendienteDePsa = (t) => t?.estado_traslado === 'TRIADO'
+
+export function avisoPsa(t) {
+  if (pendienteDePsa(t)) return null
+  if (['EXITUS', 'ALTA_IN_SITU'].includes(t?.estado_traslado)) return 'Esta víctima no puede entrar en el PSA'
+  return 'Esta víctima ya entró en el PSA'
+}

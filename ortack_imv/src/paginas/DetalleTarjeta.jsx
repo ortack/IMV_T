@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, urlWebSocket } from '../api'
 import { useSesion } from '../sesion'
 import {
@@ -7,7 +7,7 @@ import {
 } from '../tarjeta/constantes'
 import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
-import { pendienteDeSalida } from '../tarjeta/evacuacion'
+import { avisoPsa, pendienteDeSalida } from '../tarjeta/evacuacion'
 
 const ACCIONES_POR_ESTADO = {
   TRIADO: ['retriaje', 'psa-in', 'alta-in-situ', 'exitus'],
@@ -46,6 +46,10 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const cambiar = (c) => setD((x) => ({ ...x, ...c }))
+
+  // Con un solo PSA activo no hace falta elegirlo
+  const psaUnico = accion === 'psa-in' && catalogos.psas.length === 1 ? catalogos.psas[0].id : null
+  useEffect(() => { if (psaUnico) setD((x) => (x.psa ? x : { ...x, psa: psaUnico })) }, [psaUnico])
 
   const enviar = async (e) => {
     e.preventDefault()
@@ -123,6 +127,11 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
 export default function DetalleTarjeta() {
   const { id } = useParams()
   const { sesion } = useSesion()
+  const navegar = useNavigate()
+  const [params] = useSearchParams()
+  // ?accion=psa-in: se llega desde "Llegada al PSA" y se abre directamente ese formulario
+  const accionPedida = params.get('accion')
+  const accionAbierta = useRef(false)
   const [t, setT] = useState(null)
   const [historial, setHistorial] = useState([])
   const [accion, setAccion] = useState(null)
@@ -151,14 +160,34 @@ export default function DetalleTarjeta() {
     return () => ws?.close()
   }, [id, sesion.evento.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // La salida solo se ofrece cuando ya hay hospital y equipo asignados
+  const acciones = t ? (ACCIONES_POR_ESTADO[t.estado_traslado] || []).filter((a) => a !== 'salida' || pendienteDeSalida(t)) : []
+  const accionPermitida = Boolean(accionPedida) && acciones.includes(accionPedida)
+
+  useEffect(() => {
+    if (t && !accionAbierta.current) {
+      accionAbierta.current = true
+      if (accionPermitida) setAccion(accionPedida)
+    }
+  }, [t, accionPermitida, accionPedida])
+
+  const hecho = (nueva) => {
+    if (accionPedida === 'psa-in' && accion === 'psa-in') {
+      navegar('/buscar?accion=psa-in', { replace: true })  // siguiente victima
+      return
+    }
+    setT(nueva); setAccion(null); cargar()
+  }
+
   if (error) return <p className="error">{error}</p>
   if (!t) return <p>Cargando…</p>
   const c = colorDe(t.triaje)
-  // La salida solo se ofrece cuando ya hay hospital y equipo asignados
-  const acciones = (ACCIONES_POR_ESTADO[t.estado_traslado] || []).filter((a) => a !== 'salida' || pendienteDeSalida(t))
 
   return (
     <div className="tarjeta-form">
+      {accionPedida === 'psa-in' && !acciones.includes('psa-in') && (
+        <p className="aviso">{avisoPsa(t)}</p>
+      )}
       <div className="ficha" style={{ borderColor: c.fondo }}>
         <div className="ficha-cabecera" style={{ background: c.fondo, color: c.texto }}>
           <strong>{t.num_t}</strong><span>{c.nombre} · {ESTADO[t.estado_traslado]}</span>
@@ -182,7 +211,7 @@ export default function DetalleTarjeta() {
         </div>
       )}
       {accion && <FormularioAccion key={accion} accion={accion} tarjeta={t} catalogos={catalogos}
-        onHecho={(nueva) => { setT(nueva); setAccion(null); cargar() }} />}
+        onHecho={hecho} />}
 
       <h2>Historial</h2>
       <ol className="historial">

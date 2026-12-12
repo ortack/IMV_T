@@ -20,3 +20,14 @@ describe('salida hacia el hospital', () => {
     expect(esEvacuacion({ codigo: 'MANDO_TRIAGE' })).toBe(false)
   })
 })
+
+describe('llegada al PSA', () => {
+  it('solo las que tienen el 1er triage', async () => {
+    const { avisoPsa, pendienteDePsa } = await import('./evacuacion')
+    expect(pendienteDePsa({ estado_traslado: 'TRIADO' })).toBe(true)
+    expect(avisoPsa({ estado_traslado: 'TRIADO' })).toBeNull()
+    expect(avisoPsa({ estado_traslado: 'EN_PSA' })).toBe('Esta víctima ya entró en el PSA')
+    expect(avisoPsa({ estado_traslado: 'EVACUADO' })).toBe('Esta víctima ya entró en el PSA')
+    expect(avisoPsa({ estado_traslado: 'EXITUS' })).toBe('Esta víctima no puede entrar en el PSA')
+  })
+})

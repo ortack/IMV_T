@@ -205,3 +205,12 @@ class EntradaDirectaTests(APITestCase):
             'sexo': 'MUJER', 'grupo_edad': 'ADULTO', 'roll': otro_roll.id}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(Historial.objects.get(tarjeta=r.data['id']).roll, self.roll)
+
+    def test_funcion_entrada_psa(self):
+        self.assertTrue(Roll.objects.filter(codigo='ENTRADA_PSA').exists())
+        e = Evento.objects.create(nombre='Sim', latitud=40.4, longitud=-3.7, codigo='S')
+        datos = {'evento': e.id, 'num_t': 'TASSICA-2-0901', 'triaje_ini': 'ROJO', 'paso_start': 4,
+                 'sexo': 'HOMBRE', 'grupo_edad': 'ADULTO'}
+        self.client.post('/api/tarjetas/', datos, format='json')
+        r = self.client.get(f'/api/eventos/{e.id}/tarjetas/?estado=TRIADO')
+        self.assertEqual([x['num_t'] for x in r.data], ['TASSICA-2-0901'])

@@ -36,6 +36,7 @@ npm run dev:https
   | `demo` | Jefe del Dispositivo Sanitario | Menú de inicio |
   | `triage` | Mando de Triage | *Nueva tarjeta* |
   | `registro` | Registro y Filiación | *Nueva tarjeta* |
+  | `entrada_psa` | Entrada al PSA | *Llegada al PSA*: solo víctimas con el 1er triage; al pulsar una (o escanearla) se abre su *Entrada en PSA* y al confirmar vuelve a la lista |
   | `asistencial` | Mando Médico del Área Asistencial | Menú de inicio |
   | `evacuacion` | Responsable de Evacuación | *Pendientes de salida* (solo víctimas con hospital y equipo asignados) |
 
