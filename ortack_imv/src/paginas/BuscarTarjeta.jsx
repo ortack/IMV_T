@@ -25,6 +25,13 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [],
   const [enviando, setEnviando] = useState(false)
   const c = colorDe(tarjeta.triaje)
 
+  // Esc cierra sin cambiar nada
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === 'Escape' && !enviando) onCancelar() }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [enviando, onCancelar])
+
   const confirmar = async (anadir) => {
     setEnviando(true)
     setError('')
@@ -43,9 +50,13 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [],
   }
 
   return (
-    <div className="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-salida">
+    <div className="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-salida"
+      onClick={(e) => { if (e.target === e.currentTarget && !enviando) onCancelar() }}>
       <div className="modal">
-        <h2 id="titulo-salida">Salida hacia el hospital</h2>
+        <div className="fila">
+          <h2 id="titulo-salida">Salida hacia el hospital</h2>
+          <button className="cerrar" aria-label="Cerrar sin cambios" disabled={enviando} onClick={onCancelar}>✕</button>
+        </div>
         <p className="modal-tarjeta">
           <span className="chip" style={{ background: c.fondo, color: c.texto }}>{c.nombre}</span>
           <strong>{tarjeta.num_t}</strong>
@@ -81,14 +92,14 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [],
         <button className="principal" disabled={enviando || !recurso || !indicativo.trim()} onClick={() => confirmar(anadir)}>
           {(() => {
             const n = 1 + (todos ? companeros.length : 0) + anadir.length
-            return enviando ? 'Guardando…' : anadir.length ? `Añadir y confirmar salida (${n} pacientes)`
+            return enviando ? 'Guardando…' : anadir.length ? `Añadir ${anadir.length} y confirmar salida (${n} pacientes)`
               : n > 1 ? `Confirmar salida de los ${n} pacientes` : 'Confirmar salida hacia el hospital'
           })()}
         </button>
         {anadir.length > 0 && (
-          <button className="secundario" disabled={enviando || !recurso || !indicativo.trim()} onClick={() => confirmar([])}>Salir sin añadirlos</button>
+          <button className="secundario" disabled={enviando || !recurso || !indicativo.trim()} onClick={() => confirmar([])}>Confirmar salida sin añadirlos</button>
         )}
-        <button className="secundario" disabled={enviando} onClick={onCancelar}>Cancelar</button>
+        <button className="secundario cancelar" disabled={enviando} onClick={onCancelar}>Cancelar (no cambia nada)</button>
       </div>
     </div>
   )

@@ -139,3 +139,5 @@ main:has(.mando) { max-width: none; }
 .lista-tarjetas .nuevo, .lista-tarjetas li.nuevo > a { outline: 3px solid #c62828; }
 .fase { font-size: .8rem; background: #fff3e0; color: #8a4b00; border-radius: 6px; padding: 1px 6px; }
 .noria-paciente { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.modal .cerrar { background: none; border: none; font-size: 1.4rem; padding: 4px 10px; cursor: pointer; }
+.modal .cancelar { margin-top: 24px; width: 100%; padding: 14px; }
