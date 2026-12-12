@@ -222,7 +222,7 @@ class EntradaDirectaTests(APITestCase):
         perfil = self.user.perfil
         perfil.psa = psa1
         perfil.save()
-        self.assertEqual(self.client.get('/api/me/').data['psa'], {'id': psa1.id, 'nombre': 'PSA 1'})
+        self.assertEqual(self.client.get('/api/me/').data['psa'], {'id': psa1.id, 'nombre': 'PSA 1', 'camas': None})
         for num, psa in (('TASSICA-2-0911', psa1), ('TASSICA-2-0912', psa2)):
             r = self.client.post('/api/tarjetas/', {'evento': e.id, 'num_t': num, 'triaje_ini': 'AMARILLO',
                                                     'paso_start': 7, 'sexo': 'MUJER', 'grupo_edad': 'ADULTO'},
@@ -296,3 +296,55 @@ class AdministracionTests(APITestCase):
     def test_no_puede_desactivarse_a_si_mismo(self):
         r = self.client.patch(f'/api/admin/usuarios/{self.admin.id}/', {'is_active': False}, format='json')
         self.assertEqual(r.status_code, 400)
+
+
+class PosicionYCamasTests(APITestCase):
+    def setUp(self):
+        self.client.force_authenticate(User.objects.create_user('u', password='clave-segura-123'))
+        self.e = Evento.objects.create(nombre='E', latitud=40.4, longitud=-3.7, codigo='E')
+        self.psa = Psa.objects.create(nombre='PSA 1', latitud=40.407, longitud=-3.69, codigo='P1', evento=self.e, camas=20)
+        self.h = Destino.objects.create(lugar='H. A', latitud=40.375, longitud=-3.698, camas=30, camas_uvi=6)
+        self.sin_gps = Destino.objects.create(lugar='H. B')
+
+    def _tarjeta(self, num, color='ROJO'):
+        r = self.client.post('/api/tarjetas/', {'evento': self.e.id, 'num_t': num, 'triaje_ini': color, 'paso_start': 7,
+                                                'sexo': 'MUJER', 'grupo_edad': 'ADULTO', 'latitud': 40.401,
+                                                'longitud': -3.701}, format='json')
+        return r.data['id']
+
+    def _hasta_salida(self, tid, destino, triaje='ROJO'):
+        self.client.post(f'/api/tarjetas/{tid}/psa-in/', {'psa': self.psa.id}, format='json')
+        self.client.post(f'/api/tarjetas/{tid}/segundo-triaje/', {'triaje': triaje}, format='json')
+        self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': destino.id, 'traslada_por': 'UVI 1',
+                                                              'tipo_recurso': 'SVA'}, format='json')
+        return self.client.post(f'/api/tarjetas/{tid}/salida/', {}, format='json')
+
+    def test_posicion_al_entrar_en_psa_y_al_salir(self):
+        tid = self._tarjeta('TASSICA-2-0921')
+        r = self.client.post(f'/api/tarjetas/{tid}/psa-in/', {'psa': self.psa.id}, format='json')
+        self.assertEqual((r.data['latitud'], r.data['longitud']), (40.407, -3.69))
+        h = Historial.objects.get(tarjeta=tid, accion='PSA_IN')
+        self.assertEqual(h.datos['posicion'], {'de': [40.401, -3.701], 'a': [40.407, -3.69]})
+        self.assertEqual((h.latitud, h.longitud), (40.407, -3.69))
+        self.client.post(f'/api/tarjetas/{tid}/segundo-triaje/', {'triaje': 'ROJO'}, format='json')
+        self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': self.h.id, 'traslada_por': 'UVI 1',
+                                                              'tipo_recurso': 'SVA'}, format='json')
+        r = self.client.post(f'/api/tarjetas/{tid}/salida/', {}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['latitud'], r.data['longitud']), (40.375, -3.698))
+
+    def test_sin_coordenadas_no_se_mueve(self):
+        tid = self._tarjeta('TASSICA-2-0922')
+        r = self._hasta_salida(tid, self.sin_gps)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['latitud'], r.data['longitud']), (40.407, -3.69))  # sigue en el PSA
+        self.assertNotIn('posicion', Historial.objects.get(tarjeta=tid, accion='PSA_OUT').datos)
+
+    def test_ocupacion_de_psa_y_hospitales(self):
+        self._hasta_salida(self._tarjeta('TASSICA-2-0923'), self.h)
+        self._hasta_salida(self._tarjeta('TASSICA-2-0924', 'AMARILLO'), self.h, 'AMARILLO')
+        self.client.post(f"/api/tarjetas/{self._tarjeta('TASSICA-2-0925')}/psa-in/", {'psa': self.psa.id}, format='json')
+        psa = self.client.get(f'/api/eventos/{self.e.id}/psas/').data[0]
+        self.assertEqual((psa['camas'], psa['ocupadas']), (20, 1))
+        h = next(d for d in self.client.get(f'/api/destinos/?evento={self.e.id}').data if d['id'] == self.h.id)
+        self.assertEqual((h['camas'], h['camas_uvi'], h['recibidos'], h['graves']), (30, 6, 2, 1))

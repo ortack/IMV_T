@@ -6,6 +6,7 @@ import { ESTADO, TIPO_RECURSO, colorDe } from '../tarjeta/constantes'
 import { avisoPsa, avisoSalida, esEvacuacion } from '../tarjeta/evacuacion'
 import LectorCodigo, { lectorDisponible } from '../componentes/LectorCodigo'
 import Opciones from '../componentes/Opciones'
+import { ocupacionPsa } from '../tarjeta/camas'
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -138,7 +139,7 @@ export default function BuscarTarjeta({ modo } = {}) {
       {error && <p className="error">{error}</p>}
       {ok && <p className="ok">{ok}</p>}
       {miPsa && !sesion.psa && <p className="aviso">No tienes PSA asignado: se muestran todos. Pide al administrador que te asigne un PSA.</p>}
-      <h2>{miPsa ? `${sesion.psa?.nombre || 'Todos los PSA'} · ${filtradas.length} víctimas`
+      <h2>{miPsa ? `${sesion.psa?.nombre || 'Todos los PSA'} · ${ocupacionPsa(tarjetas.length, sesion.psa?.camas)}`
         : llegadaPsa ? `Llegada al PSA (${filtradas.length})`
         : evacuacion ? `Pendientes de salida (${filtradas.length})` : `Víctimas activas (${filtradas.length})`}</h2>
       {miPsa && filtradas.length === 0 && <p className="nota">No hay víctimas en el PSA.</p>}

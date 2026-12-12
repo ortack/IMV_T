@@ -17,7 +17,7 @@ export default function Inicio() {
     api('me/')
       .then((me) => {
         const d = datosSesion(me)
-        if (d.evento?.id !== sesion.evento?.id || d.rol?.id !== sesion.rol?.id || d.psa?.id !== sesion.psa?.id
+        if (d.evento?.id !== sesion.evento?.id || d.rol?.id !== sesion.rol?.id || d.psa?.id !== sesion.psa?.id || d.psa?.camas !== sesion.psa?.camas
           || d.es_admin !== Boolean(sesion.es_admin)) actualizar(d)
       })
       .catch((e) => setError(e.message))

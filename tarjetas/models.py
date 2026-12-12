@@ -48,7 +48,8 @@ class Psa(models.Model):
     codigo = models.CharField(max_length=10, blank=False, null=False)
     evento = models.ForeignKey(Evento, models.DO_NOTHING, db_column='evento', blank=True, null=True)
     activo = models.BooleanField(default=True)
-    
+    camas = models.PositiveIntegerField(blank=True, null=True)
+
     def __str__(self):
         return self.nombre
 
@@ -61,6 +62,10 @@ class Patologia(models.Model):
 class Destino(models.Model):
     lugar = models.CharField(max_length=100)
     activo = models.BooleanField(default=True)
+    latitud = models.FloatField(blank=True, null=True)
+    longitud = models.FloatField(blank=True, null=True)
+    camas = models.PositiveIntegerField(blank=True, null=True)
+    camas_uvi = models.PositiveIntegerField('camas UVI', blank=True, null=True)
 
     def __str__(self):
         return self.lugar
@@ -148,7 +153,7 @@ class Tarjeta(models.Model):
     triaje_ini = models.CharField(max_length=10,choices=TRIAJE)
     paso_start = models.PositiveSmallIntegerField(choices=PASO_START, blank=True, null=True)
     actuaciones = models.JSONField(default=list, blank=True)
-    latitud = models.FloatField(blank=True, null=True)
+    latitud = models.FloatField(blank=True, null=True)  # ultima posicion conocida de la victima
     longitud = models.FloatField(blank=True, null=True)
 
     # Triaje actual (cambia con cada re-triaje)
@@ -254,3 +259,13 @@ class Historial(models.Model):
 
     def __str__(self):
         return f'{self.tarjeta.num_t} {self.accion} {self.hora:%H:%M:%S}'
+
+
+def mover_victima(tarjeta, lugar):
+    """La victima pasa a la posicion del PSA u hospital. Devuelve el movimiento (para el historial)
+    o None si el lugar no tiene coordenadas, en cuyo caso no se toca la posicion."""
+    if lugar is None or lugar.latitud is None or lugar.longitud is None:
+        return None
+    movimiento = {'de': [tarjeta.latitud, tarjeta.longitud], 'a': [lugar.latitud, lugar.longitud]}
+    tarjeta.latitud, tarjeta.longitud = lugar.latitud, lugar.longitud
+    return movimiento

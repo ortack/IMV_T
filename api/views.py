@@ -11,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from IMV_T.config import DJANGO_LOGGER
-from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll, Tarjeta, Historial
+from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll, Tarjeta, Historial, mover_victima
 
 from .administracion import es_admin
 from .realtime import notificar_tarjeta
@@ -79,7 +79,12 @@ def _funcion_de(usuario):
     return perfil.roll if perfil else None
 
 
-def _registrar(request, tarjeta, accion, datos=None, observaciones=''):
+def _registrar(request, tarjeta, accion, datos=None, observaciones='', posicion=None):
+    if posicion:  # la victima se ha movido al PSA o al hospital: el historial guarda la nueva posicion
+        latitud, longitud = posicion['a']
+    else:
+        latitud = request.data.get('latitud') if hasattr(request, 'data') else None
+        longitud = request.data.get('longitud') if hasattr(request, 'data') else None
     Historial.objects.create(
         tarjeta=tarjeta,
         accion=accion,
@@ -87,8 +92,8 @@ def _registrar(request, tarjeta, accion, datos=None, observaciones=''):
         observaciones=observaciones or '',
         usuario=request.user if request.user.is_authenticated else None,
         roll=_funcion_de(request.user),
-        latitud=request.data.get('latitud') if hasattr(request, 'data') else None,
-        longitud=request.data.get('longitud') if hasattr(request, 'data') else None,
+        latitud=latitud,
+        longitud=longitud,
     )
 
 
@@ -125,7 +130,8 @@ def me(request):
                      'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff,
                      'es_admin': es_admin(request.user),
                      'rol': RollSerializer(perfil.roll).data if perfil and perfil.roll else None,
-                     'psa': {'id': perfil.psa.id, 'nombre': perfil.psa.nombre} if perfil and perfil.psa else None,
+                     'psa': ({'id': perfil.psa.id, 'nombre': perfil.psa.nombre, 'camas': perfil.psa.camas}
+                             if perfil and perfil.psa else None),
                      'evento': {'id': evento.id, 'nombre': evento.nombre} if evento else None})
 
 
@@ -142,7 +148,17 @@ def getEvento(request, evento_id):
 
 @api_view(['GET'])
 def getDestinos(request):
-    return Response(DestinosSerializer(Destino.objects.filter(activo=True), many=True).data)
+    """Hospitales activos con su ocupacion en el evento activo (o ?evento=): victimas recibidas
+    (evacuadas o ya en el hospital) y, de ellas, las graves (rojo o azul), que previsiblemente usan UVI."""
+    evento = request.GET.get('evento') or getattr(Evento.activo_actual(), 'id', None)
+    enviadas = Tarjeta.objects.filter(evento=evento, estado_traslado__in=('EVACUADO', 'EN_HOSPITAL'))
+    recibidos = dict(enviadas.values_list('traslada_a').annotate(n=Count('id')))
+    graves = dict(enviadas.filter(triaje__in=('ROJO', 'AZUL')).values_list('traslada_a').annotate(n=Count('id')))
+    datos = DestinosSerializer(Destino.objects.filter(activo=True), many=True).data
+    for d in datos:
+        d['recibidos'] = recibidos.get(d['id'], 0)
+        d['graves'] = graves.get(d['id'], 0)
+    return Response(datos)
 
 
 @api_view(['GET'])
@@ -175,7 +191,13 @@ def getTarjetas(request, evento_id):
 
 @api_view(['GET'])
 def getPsas(request, evento_id):
-    return Response(PsasSerializer(Psa.objects.filter(evento=evento_id), many=True).data)
+    """PSA del evento con su ocupacion: victimas que siguen en el (en PSA o pendientes de evacuacion)."""
+    ocupadas = dict(Tarjeta.objects.filter(evento=evento_id, estado_traslado__in=('EN_PSA', 'PENDIENTE_EVACUACION'))
+                    .values_list('psa').annotate(n=Count('id')))
+    datos = PsasSerializer(Psa.objects.filter(evento=evento_id), many=True).data
+    for p in datos:
+        p['ocupadas'] = ocupadas.get(p['id'], 0)
+    return Response(datos)
 
 
 @api_view(['GET'])
@@ -252,9 +274,12 @@ def _accion_con_serializer(request, tarjeta_id, accion, serializer_class, aplica
     serializer = serializer_class(tarjeta, data=request.data, partial=False)
     serializer.is_valid(raise_exception=True)
     tarjeta = serializer.save()
-    aplicar(tarjeta)
+    movimiento = aplicar(tarjeta)
     tarjeta.save()
-    _registrar(request, tarjeta, accion, _datos_validos(serializer), request.data.get('observaciones', ''))
+    datos = _datos_validos(serializer)
+    if movimiento:
+        datos['posicion'] = movimiento
+    _registrar(request, tarjeta, accion, datos, request.data.get('observaciones', ''), movimiento)
     return _respuesta_tarjeta(tarjeta)
 
 
@@ -264,6 +289,7 @@ def psaIn(request, tarjeta_id):
     def aplicar(t):
         t.psa_in = timezone.now()
         t.estado_traslado = 'EN_PSA'
+        return mover_victima(t, t.psa)
     return _accion_con_serializer(request, tarjeta_id, 'PSA_IN', PsaInSerializer, aplicar)
 
 
@@ -300,10 +326,13 @@ def salida(request, tarjeta_id):
     tarjeta = serializer.save()
     tarjeta.psa_out = timezone.now()
     tarjeta.estado_traslado = 'EVACUADO'
+    movimiento = mover_victima(tarjeta, tarjeta.traslada_a)
     tarjeta.save()
     datos = {'traslada_a': tarjeta.traslada_a_id, 'traslada_por': tarjeta.traslada_por,
              'tipo_recurso': tarjeta.tipo_recurso}
-    _registrar(request, tarjeta, 'PSA_OUT', datos, request.data.get('observaciones', ''))
+    if movimiento:
+        datos['posicion'] = movimiento
+    _registrar(request, tarjeta, 'PSA_OUT', datos, request.data.get('observaciones', ''), movimiento)
     return _respuesta_tarjeta(tarjeta)
 
 

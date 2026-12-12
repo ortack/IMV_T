@@ -170,12 +170,14 @@ export default function Administracion() {
           nuevo={{ evento: evento.id, activo: true, latitud: evento.latitud, longitud: evento.longitud }}
           columnas={[
             { etiqueta: 'Nombre', valor: (p) => p.nombre }, { etiqueta: 'Código', valor: (p) => p.codigo },
-            { etiqueta: 'Lugar', valor: (p) => p.lugar }, { etiqueta: 'Activo', valor: (p) => si(p.activo) },
+            { etiqueta: 'Lugar', valor: (p) => p.lugar }, { etiqueta: 'Camas', valor: (p) => p.camas ?? '' },
+            { etiqueta: 'GPS', valor: (p) => `${p.latitud}, ${p.longitud}` }, { etiqueta: 'Activo', valor: (p) => si(p.activo) },
           ]}
           campos={[
             { campo: 'nombre', etiqueta: 'Nombre' }, { campo: 'codigo', etiqueta: 'Código' },
             { campo: 'lugar', etiqueta: 'Lugar' }, { campo: 'descripcion', etiqueta: 'Descripción' },
             { campo: 'latitud', etiqueta: 'Latitud', tipo: 'numero' }, { campo: 'longitud', etiqueta: 'Longitud', tipo: 'numero' },
+            { campo: 'camas', etiqueta: 'Camas', tipo: 'numero' },
             { campo: 'activo', etiqueta: 'Activo', tipo: 'check' },
           ]}
         />}
@@ -205,8 +207,18 @@ export default function Administracion() {
 
       {pestana === 'Hospitales' && (
         <Tabla titulo="Hospitales" ruta="destinos" nuevo={{ activo: true }}
-          columnas={[{ etiqueta: 'Hospital', valor: (d) => d.lugar }, { etiqueta: 'Activo', valor: (d) => si(d.activo) }]}
-          campos={[{ campo: 'lugar', etiqueta: 'Hospital' }, { campo: 'activo', etiqueta: 'Activo', tipo: 'check' }]}
+          columnas={[
+            { etiqueta: 'Hospital', valor: (d) => d.lugar }, { etiqueta: 'Camas', valor: (d) => d.camas ?? '' },
+            { etiqueta: 'Camas UVI', valor: (d) => d.camas_uvi ?? '' },
+            { etiqueta: 'GPS', valor: (d) => (d.latitud != null ? `${d.latitud}, ${d.longitud}` : <em>Sin GPS</em>) },
+            { etiqueta: 'Activo', valor: (d) => si(d.activo) },
+          ]}
+          campos={[
+            { campo: 'lugar', etiqueta: 'Hospital' },
+            { campo: 'latitud', etiqueta: 'Latitud', tipo: 'numero' }, { campo: 'longitud', etiqueta: 'Longitud', tipo: 'numero' },
+            { campo: 'camas', etiqueta: 'Camas', tipo: 'numero' }, { campo: 'camas_uvi', etiqueta: 'Camas UVI', tipo: 'numero' },
+            { campo: 'activo', etiqueta: 'Activo', tipo: 'check' },
+          ]}
         />
       )}
     </div>

@@ -12,7 +12,14 @@ from tarjetas.models import Destino, Evento, Patologia, PerfilUsuario, Psa, Roll
 USUARIOS_FUNCION = [('triage', 'MANDO_TRIAGE'), ('asistencial', 'MANDO_ASISTENCIAL'),
                     ('registro', 'REGISTRO_FILIACION'), ('entrada_psa', 'ENTRADA_PSA'),
                     ('evacuacion', 'RESPONSABLE_EVACUACION')]
-HOSPITALES = ['H. 12 de Octubre', 'H. Gregorio Maranon', 'H. La Paz', 'H. Clinico San Carlos', 'H. Ramon y Cajal']
+# Hospitales con su posicion (aproximada) y camas disponibles para el IMV (cifras de ejemplo)
+HOSPITALES = {
+    'H. 12 de Octubre': (40.3752, -3.6985, 30, 6),
+    'H. Gregorio Maranon': (40.4183, -3.6714, 30, 6),
+    'H. La Paz': (40.4810, -3.6869, 25, 5),
+    'H. Clinico San Carlos': (40.4405, -3.7195, 20, 4),
+    'H. Ramon y Cajal': (40.4885, -3.6940, 20, 4),
+}
 PATOLOGIAS = ['Politraumatismo', 'TCE', 'Trauma toracico', 'Trauma abdominal', 'Quemado', 'Fractura de miembro',
               'Crisis de ansiedad', 'Inhalacion de humo']
 
@@ -41,9 +48,13 @@ class Command(BaseCommand):
                           descripcion='Descarrilamiento de tren de cercanias. Simulacro.'))
         if creado:
             Psa.objects.create(nombre='PSA 1', lugar='Glorieta de Carlos V', latitud=40.4072, longitud=-3.6908,
-                               codigo='PSA1', evento=evento)
-        for h in HOSPITALES:
-            Destino.objects.get_or_create(lugar=h)
+                               codigo='PSA1', evento=evento, camas=20)
+        Psa.objects.filter(evento=evento, camas__isnull=True).update(camas=20)
+        for h, (lat, lon, camas, uvi) in HOSPITALES.items():
+            d, _ = Destino.objects.get_or_create(lugar=h)
+            if d.latitud is None:  # no pisa lo que se haya cambiado en la administracion
+                d.latitud, d.longitud, d.camas, d.camas_uvi = lat, lon, camas, uvi
+                d.save()
         for p in PATOLOGIAS:
             Patologia.objects.get_or_create(tipo=p)
         if not Evento.objects.filter(activo=True).exists():

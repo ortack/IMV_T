@@ -48,9 +48,9 @@ npm run dev:https
 El usuario `demo` (administrador) tiene un botón **Admin** en la cabecera del *Puesto de mando* que abre `/administracion`, con cuatro pestañas:
 
 - **Eventos**: crear y editar (nombre, código, lugar, nivel, coordenadas), *Activar* (desactiva los demás) y *Concluir*.
-- **PSA**: por evento, crear y editar (nombre, código, lugar, coordenadas) y activar/desactivar.
+- **PSA**: por evento, crear y editar (nombre, código, lugar, coordenadas, camas) y activar/desactivar.
 - **Usuarios**: crear (usuario, nombre, clave), editar, cambiar la clave, asignar función y PSA, activar/desactivar y marcar como administrador.
-- **Hospitales**: crear, renombrar y activar/desactivar.
+- **Hospitales**: crear, renombrar, posición GPS, camas y camas UVI, y activar/desactivar.
 
 No se borra nada: se desactiva. Pueden entrar los usuarios administradores y los que tienen la función *Jefe del Dispositivo Sanitario*. Solo
   hay un evento activo: al activar uno en el admin se desactivan los demás.
@@ -117,3 +117,10 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 - El lector de código de barras usa `BarcodeDetector` (Chrome Android). En iPhone se
   escribe el número; con Capacitor se usará un lector nativo.
 - Los roles se eligen al entrar; todavía no limitan qué acciones puede hacer cada usuario.
+
+## Posición de la víctima y camas
+
+- Al registrar la **entrada en PSA** la víctima pasa a la posición del PSA, y al confirmar la **salida hacia el hospital** a la del hospital (si tienen GPS; si no, no se mueve). El historial guarda de dónde a dónde.
+- Ocupación calculada: PSA = víctimas en PSA o pendientes de evacuación frente a sus camas; hospital = víctimas evacuadas allí (y graves, rojo o azul, frente a las camas UVI).
+- En el *Puesto de mando* el mapa muestra los hospitales (H azul, con camas, UVI y recibidos) y la ocupación del PSA; en *Asignar evacuación* cada hospital indica sus camas y UVI libres; el inicio del mando asistencial muestra «PSA 1 · 16/20 camas».
+- Demo: los 5 hospitales tienen su posición aproximada y camas de ejemplo; el PSA 1 tiene 20 camas.

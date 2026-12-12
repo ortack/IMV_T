@@ -11,7 +11,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from tarjetas.models import Destino, Evento, Historial, Patologia, Roll, Tarjeta
+from tarjetas.models import Destino, Evento, Historial, Patologia, Roll, Tarjeta, mover_victima
 
 # Reparto habitual tras un 1er triage START (aprox.)
 REPARTO = [('VERDE', 1, 50), ('AMARILLO', 7, 25), ('ROJO', None, 15), ('AZUL', 3, 3), ('NEGRO', 2, 7)]
@@ -81,6 +81,7 @@ class Command(BaseCommand):
             t.psa_in = hora_ini + timedelta(minutes=rnd.uniform(5, 15))
             t.filiacion = f'{rnd.choice(NOMBRES)} {rnd.choice(APELLIDOS)} {rnd.choice(APELLIDOS)}'
             t.estado_traslado = 'EN_PSA'
+            mover_victima(t, psa)
             hist(t, 'PSA_IN', t.psa_in, 'REGISTRO_FILIACION')
             if color == 'VERDE':
                 if avance > .7:
@@ -105,6 +106,7 @@ class Command(BaseCommand):
             if avance > .8 and t.traslada_a:
                 t.psa_out = t.psa_in + timedelta(minutes=rnd.uniform(10, 25))
                 t.estado_traslado = 'EVACUADO'
+                mover_victima(t, t.traslada_a)
                 hist(t, 'PSA_OUT', t.psa_out, 'RESPONSABLE_EVACUACION')
                 if t.psa_out + timedelta(minutes=15) < ahora and rnd.random() < .6:
                     t.dest_in = t.hora_fin = t.psa_out + timedelta(minutes=15)

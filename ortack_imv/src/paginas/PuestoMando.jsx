@@ -5,6 +5,7 @@ import { useSesion } from '../sesion'
 import { ESTADO, TRIAJE, colorDe } from '../tarjeta/constantes'
 import { contar, fusionar, minutosDesde, pendientes, porHospital } from '../tarjeta/mando'
 import Mapa from '../componentes/Mapa'
+import { ocupacion } from '../tarjeta/camas'
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -16,6 +17,7 @@ export default function PuestoMando() {
   const [evento, setEvento] = useState(null)
   const [tarjetas, setTarjetas] = useState([])
   const [psas, setPsas] = useState([])
+  const [destinos, setDestinos] = useState([])
   const [vivo, setVivo] = useState(false)
   const [filtro, setFiltro] = useState(null)
   const [, setReloj] = useState(0)
@@ -27,6 +29,7 @@ export default function PuestoMando() {
   useEffect(() => {
     api(`eventos/${eventoId}/`).then(setEvento).catch(() => {})
     api(`eventos/${eventoId}/psas/`).then(setPsas).catch(() => {})
+    api(`destinos/?evento=${eventoId}`).then(setDestinos).catch(() => {})
     cargar()
     const t = setInterval(() => setReloj((x) => x + 1), 30000) // refresca los minutos de espera
     return () => clearInterval(t)
@@ -54,6 +57,7 @@ export default function PuestoMando() {
   }, [eventoId, cargar])
 
   const porTriaje = useMemo(() => contar(tarjetas, 'triaje'), [tarjetas])
+  const enMapa = useMemo(() => ocupacion(psas, destinos, tarjetas), [psas, destinos, tarjetas])
   const porEstado = useMemo(() => contar(tarjetas, 'estado_traslado'), [tarjetas])
   const enLugar = useMemo(() => pendientes(tarjetas), [tarjetas])
   const hospitales = useMemo(() => porHospital(tarjetas), [tarjetas])
@@ -86,7 +90,7 @@ export default function PuestoMando() {
 
       <div className="mando-cuerpo">
         <Mapa centro={evento} tarjetas={tarjetas.filter((t) => !['EVACUADO', 'EN_HOSPITAL'].includes(t.estado_traslado))}
-          psas={psas} onSeleccionar={seleccionar} />
+          psas={enMapa.psas} hospitales={enMapa.destinos} onSeleccionar={seleccionar} />
 
         <section>
           <h2>En el lugar ({lista.length}){filtro && <button className="enlace" onClick={() => setFiltro(null)}>ver todos</button>}</h2>

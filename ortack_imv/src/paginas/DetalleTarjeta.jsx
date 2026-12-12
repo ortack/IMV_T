@@ -8,6 +8,7 @@ import {
 import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
 import { avisoPsa, pendienteDeSalida } from '../tarjeta/evacuacion'
+import { etiquetaHospital } from '../tarjeta/camas'
 
 const ACCIONES_POR_ESTADO = {
   TRIADO: ['retriaje', 'psa-in', 'alta-in-situ', 'exitus'],
@@ -108,7 +109,7 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
       </>}
       {accion === 'evacuacion' && <>
         <p>Hospital de destino</p>
-        <Opciones opciones={catalogos.destinos.map((x) => ({ codigo: x.id, nombre: x.lugar }))} valor={d.traslada_a} onChange={(traslada_a) => cambiar({ traslada_a })} />
+        <Opciones opciones={catalogos.destinos.map((x) => ({ codigo: x.id, nombre: etiquetaHospital(x) }))} valor={d.traslada_a} onChange={(traslada_a) => cambiar({ traslada_a })} />
         <p>Recurso</p>
         <Opciones opciones={TIPO_RECURSO} valor={d.tipo_recurso} onChange={(tipo_recurso) => cambiar({ tipo_recurso })} />
         <label>Indicativo<input value={d.traslada_por || ''} onChange={(e) => cambiar({ traslada_por: e.target.value })} placeholder="UVI 12" /></label>
