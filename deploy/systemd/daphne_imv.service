@@ -1,0 +1,19 @@
+# Servidor de Django (HTTP + WebSocket) para imv.ortack.com. Sustituye a /etc/systemd/system/daphne_imv.service
+#   sudo cp deploy/systemd/daphne_imv.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now daphne_imv && journalctl -u daphne_imv -f
+[Unit]
+Description=Daphne (Django ASGI) para IMV
+After=network.target mariadb.service mysql.service
+
+[Service]
+User=pmota
+Group=pmota
+WorkingDirectory=/home/pmota/WEB/IMV_T
+Environment=DJANGO_SETTINGS_MODULE=IMV_T.settings
+# Un solo proceso: la capa de Channels en memoria basta (sin Redis). --proxy-headers: IP real desde Apache
+ExecStart=/home/pmota/WEB/IMV_T/IMV_T_env/bin/daphne -b 127.0.0.1 -p 8002 --proxy-headers IMV_T.asgi:application
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

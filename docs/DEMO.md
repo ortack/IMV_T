@@ -14,7 +14,7 @@ python -m venv .venv_demo
 .venv_demo\Scripts\pip install -r requirements.txt
 .venv_demo\Scripts\python manage.py migrate --settings=IMV_T.settings_demo
 .venv_demo\Scripts\python manage.py cargar_demo --settings=IMV_T.settings_demo
-.venv_demo\Scripts\python manage.py simular_imv --reset --victimas 40 --settings=IMV_T.settings_demo
+.venv_demo\Scripts\python manage.py simular_imv --reset --confirmar-borrado --victimas 40 --settings=IMV_T.settings_demo
 .venv_demo\Scripts\python manage.py runserver 0.0.0.0:8000 --settings=IMV_T.settings_demo
 ```
 
@@ -63,13 +63,13 @@ micrófono, cámara (código de barras) y GPS. Si el móvil no carga, permite No
 firewall de Windows (red privada).
 
 Para volver a empezar con datos limpios:
-`python manage.py simular_imv --reset --victimas 40 --settings=IMV_T.settings_demo`
-(`--victimas 0 --reset` deja el evento vacío).
+`python manage.py simular_imv --reset --confirmar-borrado --victimas 40 --settings=IMV_T.settings_demo`
+(`--victimas 0 --reset --confirmar-borrado` deja el evento vacío).
 
 ## 2. Guion (10-15 minutos)
 
 Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con el
-**PC** proyectado (puesto de mando). Antes de empezar: `simular_imv --reset --victimas 40`.
+**PC** proyectado (puesto de mando). Antes de empezar: `simular_imv --reset --confirmar-borrado --victimas 40`.
 
 1. **Contexto (1 min).** Simulacro de descarrilamiento en Atocha, nivel 1. Hoy el
    registro va en papel con la tarjeta Tassica; la app sigue la misma tarjeta y el
@@ -104,7 +104,7 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 
 ## 3. Comprobaciones antes de la demo
 
-- [ ] `simular_imv --reset` ejecutado y el PC muestra datos.
+- [ ] `simular_imv --reset --confirmar-borrado` ejecutado y el PC muestra datos.
 - [ ] Móvil en la misma wifi, abre `https://IP-DEL-PC:5173` y acepta el certificado.
 - [ ] El navegador del móvil tiene permiso de micrófono, cámara y ubicación.
 - [ ] Dictado: si sale «se puede descargar para usar sin conexión», pulsar *Descargar*

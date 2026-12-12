@@ -1,7 +1,7 @@
 """Rellena el evento de demo con victimas en distintos puntos del recorrido.
 
     python manage.py simular_imv --settings=IMV_T.settings_demo            # 40 victimas
-    python manage.py simular_imv --victimas 80 --reset --settings=IMV_T.settings_demo
+    python manage.py simular_imv --victimas 80 --reset --confirmar-borrado --settings=IMV_T.settings_demo
 """
 import random
 from datetime import timedelta
@@ -27,7 +27,10 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--evento', default='SIM-ATO', help='codigo del evento')
         parser.add_argument('--victimas', type=int, default=40)
-        parser.add_argument('--reset', action='store_true', help='borra antes las tarjetas del evento')
+        parser.add_argument('--reset', action='store_true',
+                            help='borra antes las tarjetas del evento (exige --confirmar-borrado)')
+        parser.add_argument('--confirmar-borrado', action='store_true',
+                            help='confirma que --reset borre las tarjetas y su historial del evento')
         parser.add_argument('--semilla', type=int, default=112)
 
     @transaction.atomic
@@ -42,6 +45,9 @@ class Command(BaseCommand):
         roles = {r.codigo: r for r in Roll.objects.exclude(codigo='')}
         rnd = random.Random(o['semilla'])
 
+        if o['reset'] and not o['confirmar_borrado']:
+            raise CommandError(f"--reset borra todas las tarjetas del evento {o['evento']} y su historial. "
+                               'Si es lo que quieres, anade --confirmar-borrado. Nunca en un evento real.')
         if o['reset']:
             Historial.objects.filter(tarjeta__evento=evento).delete()
             Tarjeta.objects.filter(evento=evento).delete()

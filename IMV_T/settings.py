@@ -23,7 +23,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-!e0dvrg+tvi(%$m(3k$lbwl&#w^l^o*te&mp038nqzdeje)vod'
+# En produccion se define en config.py (SECRET_KEY = '...'); si no, se usa la de desarrollo
+SECRET_KEY = getattr(config, 'SECRET_KEY', 'django-insecure-!e0dvrg+tvi(%$m(3k$lbwl&#w^l^o*te&mp038nqzdeje)vod')
+
+# Detras de Apache con HTTPS: config.py puede definir SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if hasattr(config, 'SECURE_PROXY_SSL_HEADER'):
+	SECURE_PROXY_SSL_HEADER = config.SECURE_PROXY_SSL_HEADER
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config.DEBUG

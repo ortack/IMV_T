@@ -82,15 +82,17 @@ class Command(BaseCommand):
             perfil.save()
 
     def _ambulancias(self, evento):
-        """Solo la primera vez: ambulancias en la noria y, para las victimas con evacuacion asignada que aun
-        no han salido, su ambulancia (asignada o ya hacia el PSA) para que todo sea coherente."""
-        if not evento or Ambulancia.objects.filter(evento=evento).exists():
+        """Ambulancias en la noria (solo la primera vez) y, para las victimas con evacuacion asignada que aun no han
+        salido y no tienen ambulancia, la suya (asignada o ya hacia el PSA), para que todo sea coherente. Si ninguna
+        victima esta esperando al CCU o a evacuacion, prepara una de cada (y el aviso de plazas libres)."""
+        if not evento:
             return
         ahora = timezone.now()
-        for indicativo, tipo in AMBULANCIAS_NORIA:
-            Ambulancia.objects.create(evento=evento, indicativo=indicativo, tipo_recurso=tipo,
-                                      plazas=Ambulancia.PLAZAS_POR_TIPO.get(tipo, 1))
-        pendientes = Tarjeta.objects.filter(evento=evento, estado_traslado='PENDIENTE_EVACUACION',
+        if not Ambulancia.objects.filter(evento=evento).exists():
+            for indicativo, tipo in AMBULANCIAS_NORIA:
+                Ambulancia.objects.create(evento=evento, indicativo=indicativo, tipo_recurso=tipo,
+                                          plazas=Ambulancia.PLAZAS_POR_TIPO.get(tipo, 1))
+        pendientes = Tarjeta.objects.filter(evento=evento, estado_traslado='PENDIENTE_EVACUACION', ambulancia__isnull=True,
                                             traslada_a__isnull=False).exclude(traslada_por='')
         for i, t in enumerate(pendientes):
             tipo = t.tipo_recurso or 'SVB'
@@ -98,5 +100,22 @@ class Command(BaseCommand):
                 evento=evento, indicativo=t.traslada_por,
                 defaults={'tipo_recurso': tipo, 'plazas': Ambulancia.PLAZAS_POR_TIPO.get(tipo, 1), 'hora_asignada': ahora,
                           'estado': 'HACIA_PSA' if i % 2 else 'ASIGNADA', 'hora_hacia_psa': ahora if i % 2 else None})
-            t.save(update_fields=['ambulancia'])
+            t.fase_evacuacion = 'AMBULANCIA_EN_CAMINO' if t.ambulancia.estado == 'HACIA_PSA' else 'AMBULANCIA_ASIGNADA'
+            t.save(update_fields=['ambulancia', 'fase_evacuacion'])
+        esperando = Tarjeta.objects.filter(evento=evento, fase_evacuacion__in=('SOLICITADO', 'HOSPITAL_ASIGNADO'))
+        sin_fase = list(Tarjeta.objects.filter(evento=evento, estado_traslado='PENDIENTE_EVACUACION', fase_evacuacion='',
+                                               ambulancia__isnull=True).order_by('id'))
+        if sin_fase and not esperando.exists():
+            t = sin_fase.pop(0)
+            t.fase_evacuacion = 'SOLICITADO'
+            t.tipo_recurso = 'SVA' if t.triaje in ('ROJO', 'AZUL') else 'SVB'
+            t.save(update_fields=['fase_evacuacion', 'tipo_recurso'])
+            svb = next((a for a in Ambulancia.objects.filter(evento=evento, tipo_recurso='SVB', estado='ASIGNADA')
+                        if a.a_bordo().count() < a.plazas and a.a_bordo().exists()), None)
+            otros = sin_fase[:1] + list(Tarjeta.objects.filter(evento=evento, estado_traslado='EN_PSA',
+                                                               triaje='AMARILLO').order_by('id')[:1])
+            for t in otros if svb else []:
+                t.estado_traslado, t.fase_evacuacion, t.tipo_recurso = 'PENDIENTE_EVACUACION', 'HOSPITAL_ASIGNADO', 'SVB'
+                t.traslada_a = svb.a_bordo().first().traslada_a
+                t.save(update_fields=['estado_traslado', 'fase_evacuacion', 'tipo_recurso', 'traslada_a'])
         self.stdout.write(f'Ambulancias: {Ambulancia.objects.filter(evento=evento).count()}')
