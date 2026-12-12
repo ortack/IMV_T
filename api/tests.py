@@ -68,13 +68,39 @@ class FlujoTarjetaTests(APITestCase):
         self.assertEqual(r.data['gcs'], 13)
         r = self.client.post(f'/api/tarjetas/{t}/evacuacion/', {
             'traslada_a': self.hospital.id, 'traslada_por': 'UVI 12', 'tipo_recurso': 'SVA'}, format='json')
-        self.assertEqual(r.data['estado_traslado'], 'EVACUADO')
+        # Asignar no la saca del PSA: sigue pendiente hasta que se confirma la salida
+        self.assertEqual(r.data['estado_traslado'], 'PENDIENTE_EVACUACION')
+        self.assertIsNone(r.data['psa_out'])
         self.assertEqual(r.data['traslada_a_nombre'], 'H. 12 de Octubre')
+        r = self.client.post(f'/api/tarjetas/{t}/salida/', {'traslada_por': 'UVI 14'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['estado_traslado'], 'EVACUADO')
+        self.assertIsNotNone(r.data['psa_out'])
+        self.assertEqual(r.data['traslada_por'], 'UVI 14')
         r = self.client.post(f'/api/tarjetas/{t}/llegada-hospital/')
         self.assertEqual(r.data['estado_traslado'], 'EN_HOSPITAL')
         acciones = list(Historial.objects.filter(tarjeta=t).values_list('accion', flat=True))
-        self.assertEqual(acciones, ['ALTA', 'RETRIAJE', 'PSA_IN', 'SEGUNDO_TRIAJE', 'PSA_OUT', 'LLEGADA_HOSPITAL'])
-        self.assertEqual(len(self.client.get(f'/api/tarjetas/{t}/historial/').data), 6)
+        self.assertEqual(acciones, ['ALTA', 'RETRIAJE', 'PSA_IN', 'SEGUNDO_TRIAJE', 'ASIGNAR_EVACUACION', 'PSA_OUT',
+                                    'LLEGADA_HOSPITAL'])
+        self.assertEqual(len(self.client.get(f'/api/tarjetas/{t}/historial/').data), 7)
+
+    def test_salida_solo_desde_pendiente_con_evacuacion_asignada(self):
+        t = self.alta().data['id']
+        self.assertEqual(self.client.post(f'/api/tarjetas/{t}/salida/').status_code, 409)  # TRIADO
+        self.client.post(f'/api/tarjetas/{t}/psa-in/', {'psa': self.psa.id}, format='json')
+        self.assertEqual(self.client.post(f'/api/tarjetas/{t}/salida/').status_code, 409)  # EN_PSA
+        self.client.post(f'/api/tarjetas/{t}/segundo-triaje/', {'prioridad_evacuacion': 'T1'}, format='json')
+        r = self.client.post(f'/api/tarjetas/{t}/salida/')  # pendiente pero sin hospital ni equipo
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('asignada', r.data['detail'])
+        lista = self.client.get(f'/api/eventos/{self.evento.id}/tarjetas/?estado=PENDIENTE_EVACUACION&asignadas=1')
+        self.assertEqual(lista.data, [])
+        self.client.post(f'/api/tarjetas/{t}/evacuacion/', {
+            'traslada_a': self.hospital.id, 'traslada_por': 'SVB 3', 'tipo_recurso': 'SVB'}, format='json')
+        lista = self.client.get(f'/api/eventos/{self.evento.id}/tarjetas/?estado=PENDIENTE_EVACUACION&asignadas=1')
+        self.assertEqual([x['id'] for x in lista.data], [t])
+        self.assertEqual(self.client.post(f'/api/tarjetas/{t}/salida/').data['estado_traslado'], 'EVACUADO')
+        self.assertEqual(self.client.post(f'/api/tarjetas/{t}/salida/').status_code, 409)  # ya salio
 
     def test_transicion_no_permitida(self):
         t = self.alta().data['id']

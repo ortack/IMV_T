@@ -21,6 +21,7 @@ urlpatterns = [
     path('tarjetas/<int:tarjeta_id>/psa-in/', views.psaIn, name='psaIn'),
     path('tarjetas/<int:tarjeta_id>/segundo-triaje/', views.segundoTriaje, name='segundoTriaje'),
     path('tarjetas/<int:tarjeta_id>/evacuacion/', views.evacuacion, name='evacuacion'),
+    path('tarjetas/<int:tarjeta_id>/salida/', views.salida, name='salida'),
     path('tarjetas/<int:tarjeta_id>/llegada-hospital/', views.llegadaHospital, name='llegadaHospital'),
     path('tarjetas/<int:tarjeta_id>/alta-in-situ/', views.altaInSitu, name='altaInSitu'),
     path('tarjetas/<int:tarjeta_id>/exitus/', views.exitus, name='exitus'),

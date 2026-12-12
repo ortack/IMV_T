@@ -117,7 +117,7 @@ class SegundoTriajeSerializer(serializers.ModelSerializer):
 
 
 class EvacuacionSerializer(serializers.ModelSerializer):
-    """Salida del PSA hacia el hospital (Responsable de Evacuacion)."""
+    """Asignacion de la evacuacion: hospital de destino, tipo de recurso e indicativo."""
 
     class Meta:
         model = Tarjeta
@@ -128,3 +128,12 @@ class EvacuacionSerializer(serializers.ModelSerializer):
             'tipo_recurso': {'required': True, 'allow_blank': False},
             'triaje': {'required': False},
         }
+
+
+class SalidaSerializer(serializers.ModelSerializer):
+    """Salida hacia el hospital: se puede corregir el recurso si cambio a ultima hora."""
+
+    class Meta:
+        model = Tarjeta
+        fields = ['traslada_por', 'tipo_recurso']
+        extra_kwargs = {'traslada_por': {'allow_blank': False}, 'tipo_recurso': {'allow_blank': False}}

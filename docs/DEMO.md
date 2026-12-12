@@ -37,7 +37,7 @@ npm run dev:https
   | `triage` | Mando de Triage | *Nueva tarjeta* |
   | `registro` | Registro y Filiación | *Nueva tarjeta* |
   | `asistencial` | Mando Médico del Área Asistencial | Menú de inicio |
-  | `evacuacion` | Responsable de Evacuación | Buscador de tarjetas |
+  | `evacuacion` | Responsable de Evacuación | *Pendientes de salida* (solo víctimas con hospital y equipo asignados) |
 
   Los crea `python manage.py cargar_demo --settings=IMV_T.settings_demo`. La función de
   otros usuarios se asigna en el admin de Django (Usuarios → *Función en el IMV*). Solo
@@ -76,8 +76,12 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
    queda guardada en el móvil («1 por enviar»). Quitar el modo avión: se envía sola
    y aparece en el PC.
 6. **Recorrido en el PSA (3 min).** Buscar la tarjeta del paso 3 → *Entrada en PSA*
-   (filiación) → *2º triage* (P1 / T1, constantes, Glasgow) → *Evacuar* (hospital,
-   SVA, indicativo). En el PC pasa a *Últimas evacuaciones* y al reparto por hospital.
+   (filiación) → *2º triage* (P1 / T1, constantes, Glasgow) → *Asignar evacuación*
+   (hospital, SVA, indicativo). La víctima sigue en el PSA.
+   Entrar como `evacuacion`: la víctima aparece en *Pendientes de salida*. Pulsarla (o
+   escanearla) abre la ventana de confirmación con el hospital y el equipo; se puede
+   corregir el recurso o el indicativo → *Confirmar salida hacia el hospital*. Desaparece
+   de la lista y en el PC pasa a *Últimas evacuaciones* y al reparto por hospital.
    *Llegada al hospital* la marca con ✓.
 7. **Trazabilidad (1 min).** En la ficha, *Historial*: quién hizo cada paso, con qué
    función (la asignada a su usuario) y a qué hora.

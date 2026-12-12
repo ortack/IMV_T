@@ -7,20 +7,21 @@ import {
 } from '../tarjeta/constantes'
 import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
+import { pendienteDeSalida } from '../tarjeta/evacuacion'
 
 const ACCIONES_POR_ESTADO = {
   TRIADO: ['retriaje', 'psa-in', 'alta-in-situ', 'exitus'],
   EN_PSA: ['retriaje', 'segundo-triaje', 'evacuacion', 'alta-in-situ', 'exitus'],
-  PENDIENTE_EVACUACION: ['retriaje', 'segundo-triaje', 'evacuacion', 'alta-in-situ', 'exitus'],
+  PENDIENTE_EVACUACION: ['retriaje', 'segundo-triaje', 'evacuacion', 'salida', 'alta-in-situ', 'exitus'],
   EVACUADO: ['llegada-hospital'],
 }
 const NOMBRE_ACCION = {
-  retriaje: 'Re-triaje', 'psa-in': 'Entrada en PSA', 'segundo-triaje': '2º triage', evacuacion: 'Evacuar',
+  retriaje: 'Re-triaje', 'psa-in': 'Entrada en PSA', 'segundo-triaje': '2º triage', evacuacion: 'Asignar evacuación', salida: 'Salida hacia hospital',
   'llegada-hospital': 'Llegada al hospital', 'alta-in-situ': 'Alta in situ', exitus: 'Exitus',
 }
 const NOMBRE_HISTORIAL = {
   ALTA: 'Alta (1er triage)', RETRIAJE: 'Re-triaje', PSA_IN: 'Entrada PSA', SEGUNDO_TRIAJE: '2º triage',
-  PSA_OUT: 'Evacuación', LLEGADA_HOSPITAL: 'Llegada hospital', ALTA_IN_SITU: 'Alta in situ', EXITUS: 'Exitus', EDICION: 'Edición',
+  ASIGNAR_EVACUACION: 'Evacuación asignada', PSA_OUT: 'Salida hacia hospital', LLEGADA_HOSPITAL: 'Llegada hospital', ALTA_IN_SITU: 'Alta in situ', EXITUS: 'Exitus', EDICION: 'Edición',
 }
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 const nombreDe = (lista, codigo) => lista.find((x) => x.codigo === codigo)?.nombre || codigo
@@ -35,7 +36,13 @@ function Numero({ etiqueta, valor, onChange, min, max }) {
 }
 
 function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
-  const [d, setD] = useState(() => ({ triaje: tarjeta.triaje }))
+  const [d, setD] = useState(() => ({
+    triaje: tarjeta.triaje,
+    // Asignar o confirmar la evacuacion parte de lo que ya estuviera asignado
+    ...(['evacuacion', 'salida'].includes(accion)
+      ? { traslada_a: tarjeta.traslada_a, tipo_recurso: tarjeta.tipo_recurso || undefined, traslada_por: tarjeta.traslada_por || undefined }
+      : {}),
+  }))
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const cambiar = (c) => setD((x) => ({ ...x, ...c }))
@@ -89,6 +96,12 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
         <label>Tratamiento<textarea rows="2" value={d.tratamiento || ''} onChange={(e) => cambiar({ tratamiento: e.target.value })} /></label>
         <label>Advertencias<input value={d.advertencias || ''} onChange={(e) => cambiar({ advertencias: e.target.value })} /></label>
       </>}
+      {accion === 'salida' && <>
+        <p className="modal-destino">Hospital: <strong>{tarjeta.traslada_a_nombre}</strong></p>
+        <p>¿Quién lo evacua?</p>
+        <Opciones opciones={TIPO_RECURSO} valor={d.tipo_recurso} onChange={(tipo_recurso) => cambiar({ tipo_recurso })} />
+        <label>Indicativo<input value={d.traslada_por || ''} onChange={(e) => cambiar({ traslada_por: e.target.value })} /></label>
+      </>}
       {accion === 'evacuacion' && <>
         <p>Hospital de destino</p>
         <Opciones opciones={catalogos.destinos.map((x) => ({ codigo: x.id, nombre: x.lugar }))} valor={d.traslada_a} onChange={(traslada_a) => cambiar({ traslada_a })} />
@@ -100,7 +113,9 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
         <label>Observaciones<input value={d.observaciones || ''} onChange={(e) => cambiar({ observaciones: e.target.value })} maxLength={150} /></label>
       )}
       {error && <p className="error">{error}</p>}
-      <button className="principal" disabled={enviando}>{enviando ? 'Guardando…' : 'Confirmar'}</button>
+      <button className="principal" disabled={enviando}>
+        {enviando ? 'Guardando…' : accion === 'salida' ? 'Confirmar salida hacia el hospital' : 'Confirmar'}
+      </button>
     </form>
   )
 }
@@ -139,7 +154,8 @@ export default function DetalleTarjeta() {
   if (error) return <p className="error">{error}</p>
   if (!t) return <p>Cargando…</p>
   const c = colorDe(t.triaje)
-  const acciones = ACCIONES_POR_ESTADO[t.estado_traslado] || []
+  // La salida solo se ofrece cuando ya hay hospital y equipo asignados
+  const acciones = (ACCIONES_POR_ESTADO[t.estado_traslado] || []).filter((a) => a !== 'salida' || pendienteDeSalida(t))
 
   return (
     <div className="tarjeta-form">

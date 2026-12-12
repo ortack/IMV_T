@@ -97,3 +97,11 @@ main:has(.mando) { max-width: none; }
   .mando-contadores { grid-template-columns: repeat(3, 1fr); }
   .mando-cuerpo { grid-template-columns: 1fr; }
 }
+
+/* Ventana de confirmacion (salida hacia el hospital) */
+.modal-fondo { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; z-index: 1000; }
+.modal { background: #fff; width: 100%; max-width: 520px; border-radius: 16px 16px 0 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; max-height: 90vh; overflow: auto; }
+.modal h2 { margin: 0; }
+.modal-tarjeta { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 1.1rem; }
+.modal-destino { font-size: 1.15rem; margin: 0; }
+@media (min-width: 700px) { .modal-fondo { align-items: center; } .modal { border-radius: 16px; } }

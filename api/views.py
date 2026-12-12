@@ -16,7 +16,7 @@ from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll
 from .realtime import notificar_tarjeta
 from .serializers import (
     AltaTarjetaSerializer, DestinosSerializer, EvacuacionSerializer, EventosSerializer, HistorialSerializer,
-    PatologiasSerializer, PsaInSerializer, PsasSerializer, RetriajeSerializer, RollSerializer,
+    PatologiasSerializer, PsaInSerializer, PsasSerializer, RetriajeSerializer, RollSerializer, SalidaSerializer,
     SegundoTriajeSerializer, TarjetasSerializer,
 )
 
@@ -27,7 +27,7 @@ RUTAS = [
     ('GET', '/api/me/', 'Usuario conectado, su funcion y el evento activo'),
     ('GET', '/api/eventos/', 'Eventos'),
     ('GET', '/api/eventos/<id>/', 'Un evento'),
-    ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1)'),
+    ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1, ?asignadas=1)'),
     ('GET', '/api/eventos/<id>/psas/', 'PSA del evento'),
     ('GET', '/api/eventos/<id>/resumen/', 'Contadores por color y por estado'),
     ('GET', '/api/destinos/', 'Hospitales de destino activos'),
@@ -39,7 +39,8 @@ RUTAS = [
     ('POST', '/api/tarjetas/<id>/retriaje/', 'Cambiar el color'),
     ('POST', '/api/tarjetas/<id>/psa-in/', 'Entrada en PSA (registro y filiacion)'),
     ('POST', '/api/tarjetas/<id>/segundo-triaje/', '2o triage en PSA'),
-    ('POST', '/api/tarjetas/<id>/evacuacion/', 'Salida hacia hospital'),
+    ('POST', '/api/tarjetas/<id>/evacuacion/', 'Asignar evacuacion: hospital, recurso e indicativo'),
+    ('POST', '/api/tarjetas/<id>/salida/', 'Salida hacia el hospital (Responsable de Evacuacion)'),
     ('POST', '/api/tarjetas/<id>/llegada-hospital/', 'Llegada al hospital'),
     ('POST', '/api/tarjetas/<id>/alta-in-situ/', 'Alta en el lugar'),
     ('POST', '/api/tarjetas/<id>/exitus/', 'Exitus'),
@@ -51,7 +52,8 @@ RUTAS = [
 TRANSICIONES = {
     'PSA_IN': ('TRIADO',),
     'SEGUNDO_TRIAJE': ('EN_PSA', 'PENDIENTE_EVACUACION'),
-    'PSA_OUT': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'ASIGNAR_EVACUACION': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'PSA_OUT': ('PENDIENTE_EVACUACION',),
     'LLEGADA_HOSPITAL': ('EVACUADO',),
     'ALTA_IN_SITU': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
     'EXITUS': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
@@ -155,6 +157,8 @@ def getTarjetas(request, evento_id):
         tarjetas = tarjetas.filter(estado_traslado__in=request.GET['estado'].split(','))
     if request.GET.get('triaje'):
         tarjetas = tarjetas.filter(triaje__in=request.GET['triaje'].split(','))
+    if request.GET.get('asignadas') == '1':  # con hospital y equipo de evacuacion asignados
+        tarjetas = tarjetas.filter(traslada_a__isnull=False).exclude(traslada_por='')
     if request.GET.get('activas') == '1':
         tarjetas = tarjetas.exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
     return Response(TarjetasSerializer(tarjetas, many=True).data)
@@ -266,10 +270,32 @@ def segundoTriaje(request, tarjeta_id):
 @api_view(['POST'])
 @transaction.atomic
 def evacuacion(request, tarjeta_id):
+    """Asigna hospital, recurso e indicativo. La victima sigue en el PSA hasta la salida."""
     def aplicar(t):
-        t.psa_out = timezone.now()
-        t.estado_traslado = 'EVACUADO'
-    return _accion_con_serializer(request, tarjeta_id, 'PSA_OUT', EvacuacionSerializer, aplicar)
+        t.estado_traslado = 'PENDIENTE_EVACUACION'
+    return _accion_con_serializer(request, tarjeta_id, 'ASIGNAR_EVACUACION', EvacuacionSerializer, aplicar)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def salida(request, tarjeta_id):
+    """El Responsable de Evacuacion confirma que sale hacia el hospital asignado."""
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, 'PSA_OUT')
+    if error:
+        return error
+    if not tarjeta.traslada_a_id or not tarjeta.traslada_por:
+        return Response({'detail': 'Esta tarjeta no tiene evacuacion asignada.'}, status=status.HTTP_409_CONFLICT)
+    serializer = SalidaSerializer(tarjeta, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    tarjeta.psa_out = timezone.now()
+    tarjeta.estado_traslado = 'EVACUADO'
+    tarjeta.save()
+    datos = {'traslada_a': tarjeta.traslada_a_id, 'traslada_por': tarjeta.traslada_por,
+             'tipo_recurso': tarjeta.tipo_recurso}
+    _registrar(request, tarjeta, 'PSA_OUT', datos, request.data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
 
 
 def _accion_simple(request, tarjeta_id, accion, aplicar):
