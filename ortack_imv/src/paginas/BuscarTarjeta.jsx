@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, urlWebSocket } from '../api'
 import { useSesion } from '../sesion'
 import { ESTADO, TIPO_RECURSO, colorDe } from '../tarjeta/constantes'
-import { avisoPsa, avisoSalida, esEvacuacion } from '../tarjeta/evacuacion'
+import { FASE, avisoPsa, avisoSalida, esEvacuacion } from '../tarjeta/evacuacion'
 import LectorCodigo, { lectorDisponible } from '../componentes/LectorCodigo'
 import Opciones from '../componentes/Opciones'
 import { ocupacionPsa } from '../tarjeta/camas'
@@ -11,7 +11,7 @@ import { ocupacionPsa } from '../tarjeta/camas'
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
 // Ventana para que el Responsable de Evacuacion confirme quien lo evacua y que sale
-function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
+export function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
   const [recurso, setRecurso] = useState(tarjeta.tipo_recurso || '')
   const [indicativo, setIndicativo] = useState(tarjeta.traslada_por || '')
   const [error, setError] = useState('')
@@ -151,9 +151,9 @@ export default function BuscarTarjeta({ modo } = {}) {
           const contenido = <>
             <span className="chip" style={{ background: c.fondo, color: c.texto }}>{c.nombre}</span>
             <strong>{t.num_t}</strong>
-            <small>{evacuacion ? `${t.traslada_a_nombre} · ${t.traslada_por}`
+            <small>{evacuacion ? `${t.traslada_a_nombre} · ${t.traslada_por}${t.ambulancia?.estado === 'HACIA_PSA' ? ' · en camino al PSA' : t.ambulancia?.estado === 'ASIGNADA' ? ' · avisando en noria' : ''}`
               : llegadaPsa ? `1er triage ${hora(t.hora_ini)}`
-                : miPsa ? [t.pos_psa, ESTADO[t.estado_traslado]].filter(Boolean).join(' · ') : ESTADO[t.estado_traslado]}</small>
+                : miPsa ? [t.pos_psa, FASE[t.fase_evacuacion] || ESTADO[t.estado_traslado]].filter(Boolean).join(' · ') : ESTADO[t.estado_traslado]}</small>
           </>
           return (
             <li key={t.id}>

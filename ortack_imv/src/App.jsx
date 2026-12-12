@@ -4,6 +4,9 @@ import Login from './paginas/Login'
 import Inicio from './paginas/Inicio'
 import AltaTarjeta from './paginas/AltaTarjeta'
 import BuscarTarjeta from './paginas/BuscarTarjeta'
+import Noria from './paginas/Noria'
+import Ccu from './paginas/Ccu'
+import Evacuacion from './paginas/Evacuacion'
 import DetalleTarjeta from './paginas/DetalleTarjeta'
 import PuestoMando from './paginas/PuestoMando'
 import Administracion from './paginas/Administracion'
@@ -42,6 +45,9 @@ export default function App() {
           <Route path="/" element={<Protegida conEvento={false}><Inicio /></Protegida>} />
           <Route path="/alta" element={<Protegida><AltaTarjeta /></Protegida>} />
           <Route path="/buscar" element={<Protegida><BuscarTarjeta /></Protegida>} />
+          <Route path="/noria" element={<Protegida><Noria /></Protegida>} />
+          <Route path="/ccu" element={<Protegida><Ccu /></Protegida>} />
+          <Route path="/evacuacion" element={<Protegida><Evacuacion /></Protegida>} />
           <Route path="/mando" element={<Protegida><PuestoMando /></Protegida>} />
           <Route path="/administracion" element={<Protegida conEvento={false} soloAdmin><Administracion /></Protegida>} />
           <Route path="/tarjeta/:id" element={<Protegida><DetalleTarjeta /></Protegida>} />

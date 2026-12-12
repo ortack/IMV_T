@@ -37,8 +37,10 @@ npm run dev:https
   | `triage` | Mando de Triage | *Nueva tarjeta* |
   | `registro` | Registro y Filiación | *Nueva tarjeta* |
   | `entrada_psa` | Entrada al PSA | *Llegada al PSA*: solo víctimas con el 1er triage; al pulsar una (o escanearla) se abre su *Entrada en PSA* y al confirmar vuelve a la lista |
+  | `ccu` | Equipo Gestor del Incidente (CCU / SCU) | *Solicitudes de traslado*: al pulsar una elige hospital (propone el de más UVI libres para rojo/azul y más camas para amarillo) |
+  | `noria` | Responsable de Noria | *Noria de ambulancias*: entrada de ambulancias, avisos de ambulancia asignada («Informada · enviada al PSA») y «Vuelve a noria» |
   | `asistencial` | Mando Médico del Área Asistencial | Inicio con los totales arriba y las víctimas que siguen en *su* PSA (PSA 1). Desde la ficha hace el 2º triage y asigna la evacuación |
-  | `evacuacion` | Responsable de Evacuación | *Pendientes de salida* (solo víctimas con hospital y equipo asignados) |
+  | `evacuacion` | Responsable de Evacuación | *Evacuación*: «Asignar ambulancia» (víctimas con hospital, elige una de la noria) y «Pendientes de salida» (confirma la salida cuando llega la ambulancia) |
 
   Los crea `python manage.py cargar_demo --settings=IMV_T.settings_demo`. La función de
   otros usuarios, y su PSA, se asignan en el admin de Django (Usuarios → *Función en el IMV*).
@@ -124,3 +126,13 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 - Ocupación calculada: PSA = víctimas en PSA o pendientes de evacuación frente a sus camas; hospital = víctimas evacuadas allí (y graves, rojo o azul, frente a las camas UVI).
 - En el *Puesto de mando* el mapa muestra los hospitales (H azul, con camas, UVI y recibidos) y la ocupación del PSA; en *Asignar evacuación* cada hospital indica sus camas y UVI libres; el inicio del mando asistencial muestra «PSA 1 · 16/20 camas».
 - Demo: los 5 hospitales tienen su posición aproximada y camas de ejemplo; el PSA 1 tiene 20 camas.
+
+## Traslado: solicitud → CCU → ambulancia → noria → salida
+
+1. **asistencial** abre una víctima de su PSA → *Solicitar traslado* (propone SVA para rojo/azul y SVB para amarillo).
+2. **ccu** recibe la alarma (aviso rojo, pitido y vibración) y asigna el hospital.
+3. **evacuacion** recibe la alarma en *Asignar ambulancia* y elige una ambulancia **de la noria**.
+4. **noria** recibe la alarma, avisa a la ambulancia de la tarjeta que lleva y pulsa *Informada · enviada al PSA*.
+5. **evacuacion** ve la víctima «Ambulancia en camino al PSA» en *Pendientes de salida* y, cuando llega, confirma la salida hacia el hospital (la ambulancia pasa a *Trasladando*).
+
+Abre cada usuario en una pestaña o dispositivo distinto para verlo en tiempo real. El sonido de las alarmas se puede apagar en cada pantalla. En la demo ya hay víctimas en cada fase y 6 ambulancias libres en la noria. Las ambulancias también se gestionan en *Administración → Ambulancias*.

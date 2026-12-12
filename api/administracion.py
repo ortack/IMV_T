@@ -10,7 +10,7 @@ from rest_framework import permissions, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from tarjetas.models import Destino, Evento, PerfilUsuario, Psa, Roll
+from tarjetas.models import Ambulancia, Destino, Evento, PerfilUsuario, Psa, Roll
 
 from .serializers import DestinosSerializer, EventosSerializer, PsasSerializer
 
@@ -59,6 +59,25 @@ class PsaAdmin(BaseAdmin):
         if self.request.GET.get('evento'):
             psas = psas.filter(evento=self.request.GET['evento'])
         return psas
+
+
+class AmbulanciaAdminSerializer(serializers.ModelSerializer):
+    tarjeta_num = serializers.CharField(source='tarjeta.num_t', read_only=True, default=None)
+
+    class Meta:
+        model = Ambulancia
+        fields = ['id', 'evento', 'indicativo', 'tipo_recurso', 'estado', 'tarjeta_num', 'hora_llegada_noria']
+        read_only_fields = ['estado', 'hora_llegada_noria']
+
+
+class AmbulanciaAdmin(BaseAdmin):
+    serializer_class = AmbulanciaAdminSerializer
+
+    def get_queryset(self):
+        lista = Ambulancia.objects.select_related('tarjeta').order_by('indicativo')
+        if self.request.GET.get('evento'):
+            lista = lista.filter(evento=self.request.GET['evento'])
+        return lista
 
 
 class DestinoAdmin(BaseAdmin):

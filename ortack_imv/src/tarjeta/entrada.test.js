@@ -12,7 +12,9 @@ describe('rutaInicial', () => {
     expect(rutaInicial({ codigo: 'ENTRADA_PSA' })).toBe('/buscar?accion=psa-in')
   })
   it('responsable de evacuacion entra en el buscador', () => {
-    expect(rutaInicial({ codigo: 'RESPONSABLE_EVACUACION' })).toBe('/buscar')
+    expect(rutaInicial({ codigo: 'RESPONSABLE_EVACUACION' })).toBe('/evacuacion')
+    expect(rutaInicial({ codigo: 'EGI_SCU' })).toBe('/ccu')
+    expect(rutaInicial({ codigo: 'RESPONSABLE_NORIA' })).toBe('/noria')
   })
   it('el resto de funciones y sin funcion van al inicio', () => {
     expect(rutaInicial({ codigo: 'JEFE_DISPOSITIVO' })).toBe('/')

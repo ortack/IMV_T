@@ -7,22 +7,24 @@ import {
 } from '../tarjeta/constantes'
 import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
-import { avisoPsa, pendienteDeSalida } from '../tarjeta/evacuacion'
+import { FASE, avisoPsa, pendienteDeSalida, puedeSolicitarTraslado, recursoSugerido } from '../tarjeta/evacuacion'
 import { etiquetaHospital, evacuacionPorDefecto } from '../tarjeta/camas'
+import { ambulanciaSugerida, ambulanciasElegibles } from '../tarjeta/noria'
 
 const ACCIONES_POR_ESTADO = {
   TRIADO: ['retriaje', 'psa-in', 'alta-in-situ', 'exitus'],
-  EN_PSA: ['retriaje', 'segundo-triaje', 'evacuacion', 'alta-in-situ', 'exitus'],
-  PENDIENTE_EVACUACION: ['retriaje', 'segundo-triaje', 'evacuacion', 'salida', 'alta-in-situ', 'exitus'],
+  EN_PSA: ['retriaje', 'segundo-triaje', 'solicitar-traslado', 'alta-in-situ', 'exitus'],
+  PENDIENTE_EVACUACION: ['retriaje', 'segundo-triaje', 'solicitar-traslado', 'salida', 'alta-in-situ', 'exitus'],
   EVACUADO: ['llegada-hospital'],
 }
 const NOMBRE_ACCION = {
-  retriaje: 'Re-triaje', 'psa-in': 'Entrada en PSA', 'segundo-triaje': '2º triage', evacuacion: 'Asignar evacuación', salida: 'Salida hacia hospital',
+  retriaje: 'Re-triaje', 'psa-in': 'Entrada en PSA', 'segundo-triaje': '2º triage', evacuacion: 'Asignar evacuación', 'solicitar-traslado': 'Solicitar traslado', salida: 'Salida hacia hospital',
   'llegada-hospital': 'Llegada al hospital', 'alta-in-situ': 'Alta in situ', exitus: 'Exitus',
 }
 const NOMBRE_HISTORIAL = {
   ALTA: 'Alta (1er triage)', RETRIAJE: 'Re-triaje', PSA_IN: 'Entrada PSA', SEGUNDO_TRIAJE: '2º triage',
-  ASIGNAR_EVACUACION: 'Evacuación asignada', PSA_OUT: 'Salida hacia hospital', LLEGADA_HOSPITAL: 'Llegada hospital', ALTA_IN_SITU: 'Alta in situ', EXITUS: 'Exitus', EDICION: 'Edición',
+  ASIGNAR_EVACUACION: 'Evacuación asignada', SOLICITAR_TRASLADO: 'Traslado solicitado', ASIGNAR_HOSPITAL: 'Hospital asignado (CCU)',
+  ASIGNAR_AMBULANCIA: 'Ambulancia asignada', AMBULANCIA_A_PSA: 'Ambulancia hacia el PSA', PSA_OUT: 'Salida hacia hospital', LLEGADA_HOSPITAL: 'Llegada hospital', ALTA_IN_SITU: 'Alta in situ', EXITUS: 'Exitus', EDICION: 'Edición',
 }
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 const nombreDe = (lista, codigo) => lista.find((x) => x.codigo === codigo)?.nombre || codigo
@@ -39,9 +41,11 @@ function Numero({ etiqueta, valor, onChange, min, max }) {
 function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
   const [d, setD] = useState(() => ({
     triaje: tarjeta.triaje,
+    ...(accion === 'solicitar-traslado' ? { tipo_recurso: tarjeta.tipo_recurso || recursoSugerido(tarjeta.triaje) || undefined } : {}),
     // Asignar o confirmar la evacuacion parte de lo que ya estuviera asignado
     ...(['evacuacion', 'salida'].includes(accion)
-      ? { traslada_a: tarjeta.traslada_a, tipo_recurso: tarjeta.tipo_recurso || undefined, traslada_por: tarjeta.traslada_por || undefined }
+      ? { traslada_a: tarjeta.traslada_a, tipo_recurso: tarjeta.tipo_recurso || undefined, traslada_por: tarjeta.traslada_por || undefined,
+          ...(accion === 'evacuacion' && tarjeta.ambulancia?.estado === 'ASIGNADA' ? { ambulancia: tarjeta.ambulancia.id } : {}) }
       : {}),
   }))
   const [error, setError] = useState('')
@@ -53,8 +57,16 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
   useEffect(() => {
     if (accion !== 'evacuacion' || tarjeta.traslada_a || propuesta.current || !catalogos.destinos.length) return
     propuesta.current = true
-    setD((x) => ({ ...x, ...evacuacionPorDefecto(tarjeta.triaje, catalogos.destinos) }))
-  }, [accion, tarjeta, catalogos.destinos])
+    setD((x) => {
+      const p = { ...x, ...evacuacionPorDefecto(tarjeta.triaje, catalogos.destinos) }
+      return { ...p, ambulancia: ambulanciaSugerida(catalogos.noria, p.tipo_recurso) }
+    })
+  }, [accion, tarjeta, catalogos.destinos, catalogos.noria])
+
+  // Solo se asignan ambulancias que estan en la noria (o la que ya tenia esta victima sin salir)
+  const actual = tarjeta.ambulancia?.estado === 'ASIGNADA' ? tarjeta.ambulancia : null
+  const elegibles = ambulanciasElegibles(catalogos.noria, d.tipo_recurso, actual)
+  const cambiarTipo = (tipo_recurso) => cambiar({ tipo_recurso, ambulancia: ambulanciaSugerida(catalogos.noria, tipo_recurso, actual) })
 
   // Con un solo PSA activo no hace falta elegirlo
   const psaUnico = accion === 'psa-in' && catalogos.psas.length === 1 ? catalogos.psas[0].id : null
@@ -109,6 +121,12 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
         <label>Tratamiento<textarea rows="2" value={d.tratamiento || ''} onChange={(e) => cambiar({ tratamiento: e.target.value })} /></label>
         <label>Advertencias<input value={d.advertencias || ''} onChange={(e) => cambiar({ advertencias: e.target.value })} /></label>
       </>}
+      {accion === 'solicitar-traslado' && <>
+        <p>Recurso que necesita</p>
+        <Opciones opciones={TIPO_RECURSO} valor={d.tipo_recurso} onChange={(tipo_recurso) => cambiar({ tipo_recurso })} />
+        <label>Observaciones para el CCU<input value={d.observaciones || ''} onChange={(e) => cambiar({ observaciones: e.target.value })} maxLength={150} /></label>
+        <p className="nota">El CCU asignará el hospital y el Responsable de Evacuación la ambulancia.</p>
+      </>}
       {accion === 'salida' && <>
         <p className="modal-destino">Hospital: <strong>{tarjeta.traslada_a_nombre}</strong></p>
         <p>¿Quién lo evacua?</p>
@@ -119,14 +137,18 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
         <p>Hospital de destino</p>
         <Opciones opciones={catalogos.destinos.map((x) => ({ codigo: x.id, nombre: etiquetaHospital(x) }))} valor={d.traslada_a} onChange={(traslada_a) => cambiar({ traslada_a })} />
         <p>Recurso</p>
-        <Opciones opciones={TIPO_RECURSO} valor={d.tipo_recurso} onChange={(tipo_recurso) => cambiar({ tipo_recurso })} />
-        <label>Indicativo<input value={d.traslada_por || ''} onChange={(e) => cambiar({ traslada_por: e.target.value })} placeholder="UVI 12" /></label>
+        <Opciones opciones={TIPO_RECURSO} valor={d.tipo_recurso} onChange={cambiarTipo} />
+        <p>Ambulancia de la noria</p>
+        {elegibles.length
+          ? <Opciones opciones={elegibles.map((a) => ({ codigo: a.id, nombre: a.indicativo }))} valor={d.ambulancia} onChange={(ambulancia) => cambiar({ ambulancia })} />
+          : <p className="aviso">{d.tipo_recurso ? `No hay ${d.tipo_recurso} libres en la noria.` : 'Elige el tipo de recurso.'}</p>}
       </>}
       {['alta-in-situ', 'exitus', 'llegada-hospital', 'retriaje'].includes(accion) && (
         <label>Observaciones<input value={d.observaciones || ''} onChange={(e) => cambiar({ observaciones: e.target.value })} maxLength={150} /></label>
       )}
       {error && <p className="error">{error}</p>}
-      <button className="principal" disabled={enviando}>
+      <button className="principal" disabled={enviando || (accion === 'evacuacion' && (!d.traslada_a || !d.ambulancia))
+        || (accion === 'solicitar-traslado' && !d.tipo_recurso)}>
         {enviando ? 'Guardando…' : accion === 'salida' ? 'Confirmar salida hacia el hospital' : 'Confirmar'}
       </button>
     </form>
@@ -144,7 +166,7 @@ export default function DetalleTarjeta() {
   const [t, setT] = useState(null)
   const [historial, setHistorial] = useState([])
   const [accion, setAccion] = useState(null)
-  const [catalogos, setCatalogos] = useState({ psas: [], destinos: [], patologias: [] })
+  const [catalogos, setCatalogos] = useState({ psas: [], destinos: [], patologias: [], noria: [] })
   const [error, setError] = useState('')
 
   const cargar = () => Promise.all([api(`tarjetas/${id}/`), api(`tarjetas/${id}/historial/`)])
@@ -154,8 +176,9 @@ export default function DetalleTarjeta() {
   useEffect(() => { cargar() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    Promise.all([api(`eventos/${sesion.evento.id}/psas/`), api('destinos/'), api('patologias/')])
-      .then(([psas, destinos, patologias]) => setCatalogos({ psas: psas.filter((p) => p.activo), destinos, patologias }))
+    Promise.all([api(`eventos/${sesion.evento.id}/psas/`), api('destinos/'), api('patologias/'),
+      api(`eventos/${sesion.evento.id}/ambulancias/?estado=EN_NORIA`).catch(() => [])])
+      .then(([psas, destinos, patologias, noria]) => setCatalogos({ psas: psas.filter((p) => p.activo), destinos, patologias, noria }))
       .catch(() => {})
   }, [sesion.evento.id])
 
@@ -170,7 +193,8 @@ export default function DetalleTarjeta() {
   }, [id, sesion.evento.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // La salida solo se ofrece cuando ya hay hospital y equipo asignados
-  const acciones = t ? (ACCIONES_POR_ESTADO[t.estado_traslado] || []).filter((a) => a !== 'salida' || pendienteDeSalida(t)) : []
+  const acciones = t ? (ACCIONES_POR_ESTADO[t.estado_traslado] || [])
+    .filter((a) => (a !== 'salida' || pendienteDeSalida(t)) && (a !== 'solicitar-traslado' || puedeSolicitarTraslado(t))) : []
   const accionPermitida = Boolean(accionPedida) && acciones.includes(accionPedida)
 
   useEffect(() => {
@@ -208,7 +232,8 @@ export default function DetalleTarjeta() {
           {t.filiacion && <><dt>Filiación</dt><dd>{t.filiacion}</dd></>}
           {t.psa_nombre && <><dt>PSA</dt><dd>{t.psa_nombre} {t.pos_psa} · {hora(t.psa_in)}</dd></>}
           {t.prioridad_tratamiento && <><dt>2º triage</dt><dd>{t.prioridad_tratamiento} / {t.prioridad_evacuacion}{t.gcs ? ` · GCS ${t.gcs}` : ''}</dd></>}
-          {t.traslada_a_nombre && <><dt>Traslado</dt><dd>{t.traslada_a_nombre} · {t.tipo_recurso} {t.traslada_por} · {hora(t.psa_out)}</dd></>}
+          {t.fase_evacuacion && <><dt>Traslado</dt><dd><span className="fase">{FASE[t.fase_evacuacion]}</span></dd></>}
+          {t.traslada_a_nombre && <><dt>{t.fase_evacuacion ? 'Destino' : 'Traslado'}</dt><dd>{t.traslada_a_nombre} · {t.tipo_recurso} {t.traslada_por} · {hora(t.psa_out)}</dd></>}
         </dl>
       </div>
 

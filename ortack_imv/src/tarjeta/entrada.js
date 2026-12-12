@@ -3,7 +3,9 @@ const RUTA_POR_FUNCION = {
   MANDO_TRIAGE: '/alta',
   ENTRADA_PSA: '/buscar?accion=psa-in',
   REGISTRO_FILIACION: '/alta',
-  RESPONSABLE_EVACUACION: '/buscar',
+  RESPONSABLE_EVACUACION: '/evacuacion',
+  EGI_SCU: '/ccu',
+  RESPONSABLE_NORIA: '/noria',
 }
 
 export function rutaInicial(rol) {

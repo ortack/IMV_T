@@ -6,6 +6,8 @@ import { ESTADO, TRIAJE, colorDe } from '../tarjeta/constantes'
 import { contar, fusionar, minutosDesde, pendientes, porHospital } from '../tarjeta/mando'
 import Mapa from '../componentes/Mapa'
 import { ocupacion } from '../tarjeta/camas'
+import { ESTADO_AMBULANCIA, contarAmbulancias, fusionarAmbulancia } from '../tarjeta/noria'
+import { FASE } from '../tarjeta/evacuacion'
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -18,6 +20,7 @@ export default function PuestoMando() {
   const [tarjetas, setTarjetas] = useState([])
   const [psas, setPsas] = useState([])
   const [destinos, setDestinos] = useState([])
+  const [ambulancias, setAmbulancias] = useState([])
   const [vivo, setVivo] = useState(false)
   const [filtro, setFiltro] = useState(null)
   const [, setReloj] = useState(0)
@@ -30,6 +33,7 @@ export default function PuestoMando() {
     api(`eventos/${eventoId}/`).then(setEvento).catch(() => {})
     api(`eventos/${eventoId}/psas/`).then(setPsas).catch(() => {})
     api(`destinos/?evento=${eventoId}`).then(setDestinos).catch(() => {})
+    api(`eventos/${eventoId}/ambulancias/`).then(setAmbulancias).catch(() => {})
     cargar()
     const t = setInterval(() => setReloj((x) => x + 1), 30000) // refresca los minutos de espera
     return () => clearInterval(t)
@@ -46,6 +50,7 @@ export default function PuestoMando() {
       ws.onmessage = (m) => {
         const d = JSON.parse(m.data)
         if (d.tarjeta) setTarjetas((ts) => fusionar(ts, d.tarjeta))
+        if (d.ambulancia) setAmbulancias((l) => fusionarAmbulancia(l, d.ambulancia))
       }
       ws.onclose = () => {
         setVivo(false)
@@ -82,6 +87,10 @@ export default function PuestoMando() {
           </button>
         ))}
       </div>
+      <p className="mando-noria">Traslados: {Object.entries(FASE).map(([f, nombre]) => `${nombre} ${tarjetas.filter((t) => t.fase_evacuacion === f).length}`).join(' · ')}
+        {` · Evacuados ${tarjetas.filter((t) => ['EVACUADO', 'EN_HOSPITAL'].includes(t.estado_traslado)).length}`}</p>
+      <p className="mando-noria">Ambulancias: {Object.entries(contarAmbulancias(ambulancias))
+        .map(([e, n]) => `${ESTADO_AMBULANCIA[e].replace(': avisar', '')} ${n}`).join(' · ')}</p>
       <div className="mando-estados">
         {Object.entries(ESTADO).map(([codigo, nombre]) => (
           <span key={codigo}><strong>{porEstado[codigo] || 0}</strong> {nombre}</span>

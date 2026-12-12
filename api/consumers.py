@@ -20,3 +20,6 @@ class EventoConsumer(AsyncJsonWebsocketConsumer):
 
     async def tarjeta_actualizada(self, evento):
         await self.send_json({'tipo': 'tarjeta', 'tarjeta': evento['tarjeta']})
+
+    async def ambulancia_actualizada(self, evento):
+        await self.send_json({'tipo': 'ambulancia', 'ambulancia': evento['ambulancia']})

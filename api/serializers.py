@@ -47,10 +47,20 @@ class TarjetasSerializer(serializers.ModelSerializer):
     traslada_a_nombre = serializers.CharField(source='traslada_a.lugar', read_only=True, default=None)
     psa_nombre = serializers.CharField(source='psa.nombre', read_only=True, default=None)
     patologia_nombre = serializers.CharField(source='patologia.tipo', read_only=True, default=None)
+    ambulancia = serializers.SerializerMethodField()
 
     class Meta:
         model = Tarjeta
         fields = '__all__'
+
+    def get_ambulancia(self, tarjeta):
+        """Ambulancia de la noria que lleva (o va a llevar) a la victima: {id, indicativo, estado}."""
+        if not tarjeta.pk:
+            return None
+        for a in tarjeta.ambulancias.all():
+            if a.estado in ('ASIGNADA', 'HACIA_PSA', 'TRASLADANDO'):
+                return {'id': a.id, 'indicativo': a.indicativo, 'tipo_recurso': a.tipo_recurso, 'estado': a.estado}
+        return None
         read_only_fields = ['hora_ini', 'psa_in', 'psa_out', 'dest_in', 'hora_fin', 'estado_traslado', 'triaje']
 
 
@@ -128,6 +138,24 @@ class EvacuacionSerializer(serializers.ModelSerializer):
             'tipo_recurso': {'required': True, 'allow_blank': False},
             'triaje': {'required': False},
         }
+
+
+class SolicitudTrasladoSerializer(serializers.ModelSerializer):
+    """Mando Asistencial: pide el traslado indicando el tipo de recurso que necesita la victima."""
+
+    class Meta:
+        model = Tarjeta
+        fields = ['tipo_recurso']
+        extra_kwargs = {'tipo_recurso': {'required': True, 'allow_blank': False}}
+
+
+class HospitalSerializer(serializers.ModelSerializer):
+    """CCU: hospital de destino."""
+
+    class Meta:
+        model = Tarjeta
+        fields = ['traslada_a']
+        extra_kwargs = {'traslada_a': {'required': True, 'allow_null': False}}
 
 
 class SalidaSerializer(serializers.ModelSerializer):

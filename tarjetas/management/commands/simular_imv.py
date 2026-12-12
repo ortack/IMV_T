@@ -100,12 +100,13 @@ class Command(BaseCommand):
             if avance > .6 and color != 'AZUL' and hospitales:
                 # Evacuacion asignada (hospital y equipo); la salida la confirma el Resp. de Evacuacion
                 t.traslada_a = rnd.choice(hospitales)
+                t.fase_evacuacion = 'AMBULANCIA_ASIGNADA'
                 t.tipo_recurso = 'SVA' if color == 'ROJO' else rnd.choice(['SVA', 'SVB'])
                 t.traslada_por = f'{"UVI" if t.tipo_recurso == "SVA" else "SVB"} {rnd.randint(1, 40):02d}'
                 hist(t, 'ASIGNAR_EVACUACION', t.psa_in + timedelta(minutes=8), 'MANDO_ASISTENCIAL')
             if avance > .8 and t.traslada_a:
                 t.psa_out = t.psa_in + timedelta(minutes=rnd.uniform(10, 25))
-                t.estado_traslado = 'EVACUADO'
+                t.estado_traslado, t.fase_evacuacion = 'EVACUADO', ''
                 mover_victima(t, t.traslada_a)
                 hist(t, 'PSA_OUT', t.psa_out, 'RESPONSABLE_EVACUACION')
                 if t.psa_out + timedelta(minutes=15) < ahora and rnd.random() < .6:

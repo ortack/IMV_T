@@ -13,12 +13,13 @@ from rest_framework.response import Response
 from IMV_T.config import DJANGO_LOGGER
 from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll, Tarjeta, Historial, mover_victima
 
+from . import noria
 from .administracion import es_admin
 from .realtime import notificar_tarjeta
 from .serializers import (
     AltaTarjetaSerializer, DestinosSerializer, EvacuacionSerializer, EventosSerializer, HistorialSerializer,
     PatologiasSerializer, PsaInSerializer, PsasSerializer, RetriajeSerializer, RollSerializer, SalidaSerializer,
-    SegundoTriajeSerializer, TarjetasSerializer,
+    SegundoTriajeSerializer, TarjetasSerializer, SolicitudTrasladoSerializer, HospitalSerializer,
 )
 
 logger = logging.getLogger(DJANGO_LOGGER)
@@ -28,6 +29,9 @@ RUTAS = [
     ('GET', '/api/me/', 'Usuario conectado, su funcion, su PSA, el evento activo y si es administrador'),
     ('GET/POST/PATCH', '/api/admin/{eventos,psas,usuarios,destinos}/', 'Administracion (solo administradores)'),
     ('POST', '/api/admin/eventos/<id>/concluir/', 'Concluir un evento'),
+    ('GET/POST', '/api/eventos/<id>/ambulancias/', 'Ambulancias de la noria (?estado=) / entrada en la noria'),
+    ('POST', '/api/ambulancias/<id>/hacia-psa/', 'Ambulancia informada: se dirige al PSA'),
+    ('POST', '/api/ambulancias/<id>/vuelve-noria/', 'Ambulancia de vuelta en la noria tras el traslado'),
     ('GET', '/api/eventos/', 'Eventos'),
     ('GET', '/api/eventos/<id>/', 'Un evento'),
     ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1, ?asignadas=1, ?psa=, ?en_psa=1)'),
@@ -40,6 +44,9 @@ RUTAS = [
     ('GET', '/api/tarjetas/buscar/?evento=&num_t=', 'Buscar por numero (codigo de barras)'),
     ('GET/PATCH', '/api/tarjetas/<id>/', 'Ver o corregir datos de una tarjeta'),
     ('POST', '/api/tarjetas/<id>/retriaje/', 'Cambiar el color'),
+    ('POST', '/api/tarjetas/<id>/solicitar-traslado/', 'Mando Asistencial: solicitar traslado (tipo de recurso)'),
+    ('POST', '/api/tarjetas/<id>/asignar-hospital/', 'CCU: asignar hospital'),
+    ('POST', '/api/tarjetas/<id>/asignar-ambulancia/', 'Responsable de Evacuacion: asignar ambulancia de la noria'),
     ('POST', '/api/tarjetas/<id>/psa-in/', 'Entrada en PSA (registro y filiacion)'),
     ('POST', '/api/tarjetas/<id>/segundo-triaje/', '2o triage en PSA'),
     ('POST', '/api/tarjetas/<id>/evacuacion/', 'Asignar evacuacion: hospital, recurso e indicativo'),
@@ -56,6 +63,9 @@ TRANSICIONES = {
     'PSA_IN': ('TRIADO',),
     'SEGUNDO_TRIAJE': ('EN_PSA', 'PENDIENTE_EVACUACION'),
     'ASIGNAR_EVACUACION': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'SOLICITAR_TRASLADO': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'ASIGNAR_HOSPITAL': ('PENDIENTE_EVACUACION',),
+    'ASIGNAR_AMBULANCIA': ('PENDIENTE_EVACUACION',),
     'PSA_OUT': ('PENDIENTE_EVACUACION',),
     'LLEGADA_HOSPITAL': ('EVACUADO',),
     'ALTA_IN_SITU': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
@@ -173,13 +183,16 @@ def getRoles(request):
 
 @api_view(['GET'])
 def getTarjetas(request, evento_id):
-    tarjetas = Tarjeta.objects.filter(evento=evento_id).select_related('psa', 'patologia', 'traslada_a').order_by('-id')
+    tarjetas = (Tarjeta.objects.filter(evento=evento_id).select_related('psa', 'patologia', 'traslada_a')
+                .prefetch_related('ambulancias').order_by('-id'))
     if request.GET.get('estado'):
         tarjetas = tarjetas.filter(estado_traslado__in=request.GET['estado'].split(','))
     if request.GET.get('triaje'):
         tarjetas = tarjetas.filter(triaje__in=request.GET['triaje'].split(','))
     if request.GET.get('psa'):
         tarjetas = tarjetas.filter(psa=request.GET['psa'])
+    if request.GET.get('fase'):
+        tarjetas = tarjetas.filter(fase_evacuacion__in=request.GET['fase'].split(','))
     if request.GET.get('en_psa') == '1':  # siguen fisicamente en el PSA
         tarjetas = tarjetas.filter(estado_traslado__in=('EN_PSA', 'PENDIENTE_EVACUACION'))
     if request.GET.get('asignadas') == '1':  # con hospital y equipo de evacuacion asignados
@@ -305,10 +318,98 @@ def segundoTriaje(request, tarjeta_id):
 @api_view(['POST'])
 @transaction.atomic
 def evacuacion(request, tarjeta_id):
-    """Asigna hospital, recurso e indicativo. La victima sigue en el PSA hasta la salida."""
-    def aplicar(t):
-        t.estado_traslado = 'PENDIENTE_EVACUACION'
-    return _accion_con_serializer(request, tarjeta_id, 'ASIGNAR_EVACUACION', EvacuacionSerializer, aplicar)
+    """Asigna hospital y recurso. La victima sigue en el PSA hasta la salida.
+    Con `ambulancia` se usa una de la noria (su indicativo y tipo) y queda asignada a la victima."""
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, 'ASIGNAR_EVACUACION')
+    if error:
+        return error
+    datos = request.data.dict() if hasattr(request.data, 'dict') else dict(request.data)
+    ambulancia = None
+    if datos.get('ambulancia'):
+        ambulancia, error = noria.ambulancia_para_evacuar(tarjeta, datos['ambulancia'])
+        if error:
+            return error
+        datos['traslada_por'], datos['tipo_recurso'] = ambulancia.indicativo, ambulancia.tipo_recurso
+    serializer = EvacuacionSerializer(tarjeta, data=datos)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    tarjeta.estado_traslado = 'PENDIENTE_EVACUACION'
+    tarjeta.fase_evacuacion = 'AMBULANCIA_ASIGNADA'
+    tarjeta.save()
+    noria.asignar_ambulancia(tarjeta, ambulancia)
+    registro = _datos_validos(serializer)
+    if ambulancia:
+        registro['ambulancia'] = ambulancia.id
+    _registrar(request, tarjeta, 'ASIGNAR_EVACUACION', registro, datos.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
+
+
+def _fase(request, tarjeta_id, accion, fases, mensaje):
+    """Tarjeta bloqueada si esta en una de las fases previas del traslado; si no, (None, 409)."""
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, accion)
+    if error:
+        return None, error
+    if tarjeta.fase_evacuacion not in fases:
+        return None, Response({'detail': mensaje}, status=status.HTTP_409_CONFLICT)
+    return tarjeta, None
+
+
+@api_view(['POST'])
+@transaction.atomic
+def solicitarTraslado(request, tarjeta_id):
+    """Mando Asistencial: solicita el traslado (tipo de recurso). Avisa al CCU."""
+    tarjeta, error = _fase(request, tarjeta_id, 'SOLICITAR_TRASLADO', ('', 'SOLICITADO'),
+                           'El traslado de esta victima ya esta en marcha.')
+    if error:
+        return error
+    serializer = SolicitudTrasladoSerializer(tarjeta, data=request.data)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    tarjeta.estado_traslado, tarjeta.fase_evacuacion = 'PENDIENTE_EVACUACION', 'SOLICITADO'
+    tarjeta.save()
+    _registrar(request, tarjeta, 'SOLICITAR_TRASLADO', _datos_validos(serializer), request.data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def asignarHospital(request, tarjeta_id):
+    """CCU: asigna el hospital de destino. Avisa al Responsable de Evacuacion."""
+    tarjeta, error = _fase(request, tarjeta_id, 'ASIGNAR_HOSPITAL', ('SOLICITADO', 'HOSPITAL_ASIGNADO'),
+                           'Esta victima no tiene un traslado solicitado pendiente de hospital.')
+    if error:
+        return error
+    serializer = HospitalSerializer(tarjeta, data=request.data)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    tarjeta.fase_evacuacion = 'HOSPITAL_ASIGNADO'
+    tarjeta.save()
+    _registrar(request, tarjeta, 'ASIGNAR_HOSPITAL', _datos_validos(serializer), request.data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def asignarAmbulancia(request, tarjeta_id):
+    """Responsable de Evacuacion: asigna una ambulancia de la noria. Avisa al Responsable de Noria."""
+    tarjeta, error = _fase(request, tarjeta_id, 'ASIGNAR_AMBULANCIA', ('HOSPITAL_ASIGNADO', 'AMBULANCIA_ASIGNADA'),
+                           'Esta victima aun no tiene hospital asignado (o la ambulancia ya va de camino).')
+    if error:
+        return error
+    if not request.data.get('ambulancia'):
+        return Response({'ambulancia': ['Elige una ambulancia de la noria.']}, status=status.HTTP_400_BAD_REQUEST)
+    ambulancia, error = noria.ambulancia_para_evacuar(tarjeta, request.data['ambulancia'])
+    if error:
+        return error
+    tarjeta.traslada_por, tarjeta.tipo_recurso = ambulancia.indicativo, ambulancia.tipo_recurso
+    tarjeta.fase_evacuacion = 'AMBULANCIA_ASIGNADA'
+    tarjeta.save()
+    noria.asignar_ambulancia(tarjeta, ambulancia)
+    _registrar(request, tarjeta, 'ASIGNAR_AMBULANCIA', {'ambulancia': ambulancia.id, 'traslada_por': ambulancia.indicativo,
+                                                       'tipo_recurso': ambulancia.tipo_recurso})
+    return _respuesta_tarjeta(tarjeta)
 
 
 @api_view(['POST'])
@@ -319,15 +420,19 @@ def salida(request, tarjeta_id):
     error = _comprobar_estado(tarjeta, 'PSA_OUT')
     if error:
         return error
-    if not tarjeta.traslada_a_id or not tarjeta.traslada_por:
-        return Response({'detail': 'Esta tarjeta no tiene evacuacion asignada.'}, status=status.HTTP_409_CONFLICT)
+    if (not tarjeta.traslada_a_id or not tarjeta.traslada_por
+            or tarjeta.fase_evacuacion not in ('', 'AMBULANCIA_ASIGNADA', 'AMBULANCIA_EN_CAMINO')):
+        return Response({'detail': 'Esta tarjeta aun no tiene evacuacion asignada (hospital y ambulancia).'},
+                        status=status.HTTP_409_CONFLICT)
     serializer = SalidaSerializer(tarjeta, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
     tarjeta = serializer.save()
     tarjeta.psa_out = timezone.now()
     tarjeta.estado_traslado = 'EVACUADO'
+    tarjeta.fase_evacuacion = ''
     movimiento = mover_victima(tarjeta, tarjeta.traslada_a)
     tarjeta.save()
+    noria.salida_de_tarjeta(tarjeta)
     datos = {'traslada_a': tarjeta.traslada_a_id, 'traslada_por': tarjeta.traslada_por,
              'tipo_recurso': tarjeta.tipo_recurso}
     if movimiento:
@@ -343,6 +448,11 @@ def _accion_simple(request, tarjeta_id, accion, aplicar):
         return error
     aplicar(tarjeta)
     tarjeta.save()
+    if tarjeta.estado_traslado in ('ALTA_IN_SITU', 'EXITUS'):
+        noria.liberar_de_tarjeta(tarjeta)
+        if tarjeta.fase_evacuacion:
+            tarjeta.fase_evacuacion = ''
+            tarjeta.save()
     _registrar(request, tarjeta, accion, observaciones=request.data.get('observaciones', ''))
     return _respuesta_tarjeta(tarjeta)
 

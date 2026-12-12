@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
-from .models import Evento, Tarjeta, Roll, Destino, Historial, Patologia, PerfilUsuario, Psa
+from .models import Ambulancia, Evento, Tarjeta, Roll, Destino, Historial, Patologia, PerfilUsuario, Psa
 
 
 class PerfilInline(admin.StackedInline):
@@ -36,3 +36,9 @@ admin.site.register(Patologia)
 admin.site.register(Historial)
 admin.site.register(Psa)
 admin.site.register(PerfilUsuario)
+
+
+@admin.register(Ambulancia)
+class AmbulanciaAdmin(admin.ModelAdmin):
+    list_display = ('indicativo', 'tipo_recurso', 'estado', 'tarjeta', 'evento', 'hora_llegada_noria')
+    list_filter = ('evento', 'estado', 'tipo_recurso')

@@ -246,7 +246,7 @@ class AdministracionTests(APITestCase):
         self.assertTrue(self.client.get('/api/me/').data['es_admin'])
         self.client.force_authenticate(self.normal)
         self.assertFalse(self.client.get('/api/me/').data['es_admin'])
-        for ruta in ('eventos', 'psas', 'usuarios', 'destinos'):
+        for ruta in ('eventos', 'psas', 'usuarios', 'destinos', 'ambulancias'):
             self.assertEqual(self.client.get(f'/api/admin/{ruta}/').status_code, 403, ruta)
         staff = User.objects.create_user('staff', password='clave-segura-123', is_staff=True)
         self.client.force_authenticate(staff)
@@ -348,3 +348,117 @@ class PosicionYCamasTests(APITestCase):
         self.assertEqual((psa['camas'], psa['ocupadas']), (20, 1))
         h = next(d for d in self.client.get(f'/api/destinos/?evento={self.e.id}').data if d['id'] == self.h.id)
         self.assertEqual((h['camas'], h['camas_uvi'], h['recibidos'], h['graves']), (30, 6, 2, 1))
+
+
+class NoriaTests(APITestCase):
+    def setUp(self):
+        self.client.force_authenticate(User.objects.create_user('noria', password='clave-segura-123'))
+        self.e = Evento.objects.create(nombre='E', latitud=40.4, longitud=-3.7, codigo='E')
+        self.psa = Psa.objects.create(nombre='PSA 1', latitud=40.407, longitud=-3.69, codigo='P1', evento=self.e)
+        self.h = Destino.objects.create(lugar='H. A')
+
+    def _en_psa(self, num):
+        r = self.client.post('/api/tarjetas/', {'evento': self.e.id, 'num_t': num, 'triaje_ini': 'ROJO', 'paso_start': 7,
+                                                'sexo': 'MUJER', 'grupo_edad': 'ADULTO'}, format='json')
+        self.client.post(f"/api/tarjetas/{r.data['id']}/psa-in/", {'psa': self.psa.id}, format='json')
+        return r.data['id']
+
+    def _entrada(self, indicativo, tipo='SVA'):
+        return self.client.post(f'/api/eventos/{self.e.id}/ambulancias/', {'indicativo': indicativo, 'tipo_recurso': tipo},
+                                format='json')
+
+    def test_funcion_noria(self):
+        self.assertTrue(Roll.objects.filter(codigo='RESPONSABLE_NORIA', nombre='Responsable de Noria').exists())
+
+    def test_recorrido_completo(self):
+        r = self._entrada(' uvi  7 ')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual((r.data['indicativo'], r.data['estado']), ('UVI 7', 'EN_NORIA'))
+        self.assertEqual(self._entrada('UVI 7').status_code, 400)  # ya esta en la noria
+        amb = r.data['id']
+        tid = self._en_psa('TASSICA-2-0931')
+        r = self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['traslada_por'], r.data['tipo_recurso']), ('UVI 7', 'SVA'))
+        self.assertEqual(r.data['ambulancia']['estado'], 'ASIGNADA')
+        a = self.client.get(f'/api/eventos/{self.e.id}/ambulancias/?estado=ASIGNADA').data
+        self.assertEqual((a[0]['tarjeta_num'], a[0]['hospital']), ('TASSICA-2-0931', 'H. A'))
+        # otra victima no puede llevarse la misma ambulancia
+        otra = self._en_psa('TASSICA-2-0932')
+        r = self.client.post(f'/api/tarjetas/{otra}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb}, format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(self.client.post(f'/api/ambulancias/{amb}/vuelve-noria/').status_code, 409)
+        r = self.client.post(f'/api/ambulancias/{amb}/hacia-psa/')
+        self.assertEqual(r.data['estado'], 'HACIA_PSA')
+        self.assertEqual(self.client.post(f'/api/ambulancias/{amb}/hacia-psa/').status_code, 409)
+        self.assertTrue(Historial.objects.filter(tarjeta=tid, accion='AMBULANCIA_A_PSA').exists())
+        r = self.client.post(f'/api/tarjetas/{tid}/salida/', {}, format='json')
+        self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
+        r = self.client.post(f'/api/ambulancias/{amb}/vuelve-noria/')
+        self.assertEqual((r.data['estado'], r.data['tarjeta']), ('EN_NORIA', None))
+
+    def test_cambiar_de_ambulancia_y_exitus_la_liberan(self):
+        a1, a2 = self._entrada('SVB 1', 'SVB').data['id'], self._entrada('SVB 2', 'SVB').data['id']
+        tid = self._en_psa('TASSICA-2-0933')
+        self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': a1}, format='json')
+        self.client.post(f'/api/tarjetas/{tid}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': a2}, format='json')
+        estados = {x['indicativo']: x['estado'] for x in self.client.get(f'/api/eventos/{self.e.id}/ambulancias/').data}
+        self.assertEqual(estados, {'SVB 1': 'EN_NORIA', 'SVB 2': 'ASIGNADA'})
+        self.client.post(f'/api/tarjetas/{tid}/exitus/', {}, format='json')
+        self.assertEqual(len(self.client.get(f'/api/eventos/{self.e.id}/ambulancias/?estado=EN_NORIA').data), 2)
+
+
+class FlujoTrasladoTests(APITestCase):
+    """Mando Asistencial solicita -> CCU hospital -> Evacuacion ambulancia -> Noria la envia -> Evacuacion salida."""
+
+    def setUp(self):
+        self.client.force_authenticate(User.objects.create_user('u', password='clave-segura-123'))
+        self.e = Evento.objects.create(nombre='E', latitud=40.4, longitud=-3.7, codigo='E')
+        self.psa = Psa.objects.create(nombre='PSA 1', latitud=40.407, longitud=-3.69, codigo='P1', evento=self.e)
+        self.h = Destino.objects.create(lugar='H. A', latitud=40.375, longitud=-3.698)
+        r = self.client.post('/api/tarjetas/', {'evento': self.e.id, 'num_t': 'TASSICA-2-0941', 'triaje_ini': 'ROJO',
+                                                'paso_start': 7, 'sexo': 'MUJER', 'grupo_edad': 'ADULTO'}, format='json')
+        self.t = r.data['id']
+        self.client.post(f'/api/tarjetas/{self.t}/psa-in/', {'psa': self.psa.id}, format='json')
+        self.amb = self.client.post(f'/api/eventos/{self.e.id}/ambulancias/', {'indicativo': 'UVI 1', 'tipo_recurso': 'SVA'},
+                                    format='json').data['id']
+
+    def post(self, ruta, datos=None):
+        return self.client.post(f'/api/tarjetas/{self.t}/{ruta}/', datos or {}, format='json')
+
+    def fases(self, fase):
+        return [x['num_t'] for x in self.client.get(f'/api/eventos/{self.e.id}/tarjetas/?fase={fase}').data]
+
+    def test_recorrido_y_saltos_invalidos(self):
+        # sin solicitud no se puede asignar hospital, ambulancia ni dar la salida
+        self.assertEqual(self.post('asignar-hospital', {'traslada_a': self.h.id}).status_code, 409)
+        self.assertEqual(self.post('asignar-ambulancia', {'ambulancia': self.amb}).status_code, 409)
+        self.assertEqual(self.post('salida').status_code, 409)
+
+        r = self.post('solicitar-traslado', {'tipo_recurso': 'SVA', 'observaciones': 'Neumotorax'})
+        self.assertEqual((r.data['estado_traslado'], r.data['fase_evacuacion']), ('PENDIENTE_EVACUACION', 'SOLICITADO'))
+        self.assertEqual(self.fases('SOLICITADO'), ['TASSICA-2-0941'])
+        self.assertEqual(self.post('asignar-ambulancia', {'ambulancia': self.amb}).status_code, 409)
+
+        r = self.post('asignar-hospital', {'traslada_a': self.h.id})
+        self.assertEqual(r.data['fase_evacuacion'], 'HOSPITAL_ASIGNADO')
+        self.assertEqual(self.post('salida').status_code, 409)
+        self.assertEqual(self.post('solicitar-traslado', {'tipo_recurso': 'SVA'}).status_code, 409)
+
+        r = self.post('asignar-ambulancia', {'ambulancia': self.amb})
+        self.assertEqual((r.data['fase_evacuacion'], r.data['traslada_por'], r.data['ambulancia']['estado']),
+                         ('AMBULANCIA_ASIGNADA', 'UVI 1', 'ASIGNADA'))
+
+        r = self.client.post(f'/api/ambulancias/{self.amb}/hacia-psa/')
+        self.assertEqual(r.data['estado'], 'HACIA_PSA')
+        self.assertEqual(self.client.get(f'/api/tarjetas/{self.t}/').data['fase_evacuacion'], 'AMBULANCIA_EN_CAMINO')
+
+        r = self.post('salida')
+        self.assertEqual((r.data['estado_traslado'], r.data['fase_evacuacion']), ('EVACUADO', ''))
+        self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
+        acciones = list(Historial.objects.filter(tarjeta=self.t).order_by('id').values_list('accion', flat=True))
+        self.assertEqual(acciones[-5:], ['SOLICITAR_TRASLADO', 'ASIGNAR_HOSPITAL', 'ASIGNAR_AMBULANCIA',
+                                         'AMBULANCIA_A_PSA', 'PSA_OUT'])
+
+    def test_solicitud_necesita_recurso(self):
+        self.assertEqual(self.post('solicitar-traslado').status_code, 400)

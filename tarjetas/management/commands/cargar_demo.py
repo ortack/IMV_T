@@ -6,12 +6,16 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from tarjetas.models import Destino, Evento, Patologia, PerfilUsuario, Psa, Roll
+from tarjetas.models import Ambulancia, Destino, Evento, Patologia, PerfilUsuario, Psa, Roll, Tarjeta
 
 # Usuarios de la demo con su funcion (misma clave que el usuario principal)
 USUARIOS_FUNCION = [('triage', 'MANDO_TRIAGE'), ('asistencial', 'MANDO_ASISTENCIAL'),
                     ('registro', 'REGISTRO_FILIACION'), ('entrada_psa', 'ENTRADA_PSA'),
-                    ('evacuacion', 'RESPONSABLE_EVACUACION')]
+                    ('evacuacion', 'RESPONSABLE_EVACUACION'), ('noria', 'RESPONSABLE_NORIA'),
+                    ('ccu', 'EGI_SCU')]
+# Ambulancias esperando en la noria al cargar la demo
+AMBULANCIAS_NORIA = [('UVI 51', 'SVA'), ('UVI 52', 'SVA'), ('VIR 53', 'SVA'), ('SVB 61', 'SVB'), ('SVB 62', 'SVB'),
+                     ('SVB 63', 'SVB')]
 # Hospitales con su posicion (aproximada) y camas disponibles para el IMV (cifras de ejemplo)
 HOSPITALES = {
     'H. 12 de Octubre': (40.3752, -3.6985, 30, 6),
@@ -66,6 +70,7 @@ class Command(BaseCommand):
         if psa and perfil:
             perfil.psa = psa
             perfil.save()
+        self._ambulancias(Evento.activo_actual())
         self.stdout.write(self.style.SUCCESS('Datos de demo listos'))
 
     def _funcion(self, usuario, codigo):
@@ -75,3 +80,20 @@ class Command(BaseCommand):
         if roll and perfil.roll_id is None:
             perfil.roll = roll
             perfil.save()
+
+    def _ambulancias(self, evento):
+        """Solo la primera vez: ambulancias en la noria y, para las victimas con evacuacion asignada que aun
+        no han salido, su ambulancia (asignada o ya hacia el PSA) para que todo sea coherente."""
+        if not evento or Ambulancia.objects.filter(evento=evento).exists():
+            return
+        ahora = timezone.now()
+        for indicativo, tipo in AMBULANCIAS_NORIA:
+            Ambulancia.objects.create(evento=evento, indicativo=indicativo, tipo_recurso=tipo)
+        pendientes = Tarjeta.objects.filter(evento=evento, estado_traslado='PENDIENTE_EVACUACION',
+                                            traslada_a__isnull=False).exclude(traslada_por='')
+        for i, t in enumerate(pendientes):
+            Ambulancia.objects.get_or_create(
+                evento=evento, indicativo=t.traslada_por,
+                defaults={'tipo_recurso': t.tipo_recurso or 'SVB', 'tarjeta': t, 'hora_asignada': ahora,
+                          'estado': 'HACIA_PSA' if i % 2 else 'ASIGNADA', 'hora_hacia_psa': ahora if i % 2 else None})
+        self.stdout.write(f'Ambulancias: {Ambulancia.objects.filter(evento=evento).count()}')

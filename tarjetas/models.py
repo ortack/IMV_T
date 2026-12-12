@@ -159,6 +159,15 @@ class Tarjeta(models.Model):
     # Triaje actual (cambia con cada re-triaje)
     triaje = models.CharField(max_length=10,choices=TRIAJE)
     estado_traslado = models.CharField(max_length=32, choices=ESTADO, default='TRIADO')
+    # Fase del traslado mientras la victima sigue en el PSA: Mando Asistencial solicita, CCU asigna hospital,
+    # Responsable de Evacuacion asigna ambulancia de la noria, Responsable de Noria la envia al PSA
+    FASE_EVACUACION = (
+        ('SOLICITADO', 'Traslado solicitado'),
+        ('HOSPITAL_ASIGNADO', 'Hospital asignado'),
+        ('AMBULANCIA_ASIGNADA', 'Ambulancia asignada'),
+        ('AMBULANCIA_EN_CAMINO', 'Ambulancia en camino al PSA'),
+    )
+    fase_evacuacion = models.CharField(max_length=24, choices=FASE_EVACUACION, blank=True)
 
     # PSA y 2o triage
     psa = models.ForeignKey(Psa, models.DO_NOTHING, db_column='psa', blank=True, null=True)
@@ -238,6 +247,10 @@ class Historial(models.Model):
         ('PSA_IN', 'Entrada en PSA'),
         ('SEGUNDO_TRIAJE', '2o triage'),
         ('ASIGNAR_EVACUACION', 'Evacuacion asignada'),
+        ('SOLICITAR_TRASLADO', 'Traslado solicitado'),
+        ('ASIGNAR_HOSPITAL', 'Hospital asignado'),
+        ('ASIGNAR_AMBULANCIA', 'Ambulancia asignada'),
+        ('AMBULANCIA_A_PSA', 'Ambulancia hacia el PSA'),
         ('PSA_OUT', 'Salida hacia el hospital'),
         ('LLEGADA_HOSPITAL', 'Llegada al hospital'),
         ('ALTA_IN_SITU', 'Alta in situ'),
@@ -259,6 +272,32 @@ class Historial(models.Model):
 
     def __str__(self):
         return f'{self.tarjeta.num_t} {self.accion} {self.hora:%H:%M:%S}'
+
+
+class Ambulancia(models.Model):
+    """Recurso que llega a la noria de ambulancias. Solo las que estan en la noria se pueden asignar."""
+    ESTADO = (
+        ('EN_NORIA', 'En noria'),
+        ('ASIGNADA', 'Asignada (avisar)'),
+        ('HACIA_PSA', 'Hacia el PSA'),
+        ('TRASLADANDO', 'Trasladando al hospital'),
+    )
+    evento = models.ForeignKey(Evento, models.CASCADE, related_name='ambulancias')
+    indicativo = models.CharField(max_length=50)
+    tipo_recurso = models.CharField(max_length=12, choices=Tarjeta.TIPO_RECURSO)
+    estado = models.CharField(max_length=12, choices=ESTADO, default='EN_NORIA')
+    tarjeta = models.ForeignKey(Tarjeta, models.SET_NULL, blank=True, null=True, related_name='ambulancias')
+    hora_llegada_noria = models.DateTimeField(default=timezone.now)
+    hora_asignada = models.DateTimeField(blank=True, null=True)
+    hora_hacia_psa = models.DateTimeField(blank=True, null=True)
+    hora_salida = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ['hora_llegada_noria']
+        constraints = [models.UniqueConstraint(fields=['evento', 'indicativo'], name='ambulancia_unica_por_evento')]
+
+    def __str__(self):
+        return f'{self.indicativo} ({self.tipo_recurso})'
 
 
 def mover_victima(tarjeta, lugar):
