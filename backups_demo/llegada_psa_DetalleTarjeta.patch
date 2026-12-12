@@ -1,0 +1,91 @@
+diff --git a/ortack_imv/src/paginas/DetalleTarjeta.jsx b/ortack_imv/src/paginas/DetalleTarjeta.jsx
+index 6390ae2..58d3239 100644
+--- a/ortack_imv/src/paginas/DetalleTarjeta.jsx
++++ b/ortack_imv/src/paginas/DetalleTarjeta.jsx
+@@ -1,5 +1,5 @@
+-import { useEffect, useState } from 'react'
+-import { useParams } from 'react-router-dom'
++import { useEffect, useRef, useState } from 'react'
++import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+ import { api, urlWebSocket } from '../api'
+ import { useSesion } from '../sesion'
+ import {
+@@ -38,15 +38,18 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
+   const [d, setD] = useState(() => ({ triaje: tarjeta.triaje }))
+   const [error, setError] = useState('')
+   const [enviando, setEnviando] = useState(false)
+-  const { sesion } = useSesion()
+   const cambiar = (c) => setD((x) => ({ ...x, ...c }))
+ 
++  // Con un solo PSA activo no hace falta elegirlo
++  const psaUnico = accion === 'psa-in' && catalogos.psas.length === 1 ? catalogos.psas[0].id : null
++  useEffect(() => { if (psaUnico) setD((x) => (x.psa ? x : { ...x, psa: psaUnico })) }, [psaUnico])
++
+   const enviar = async (e) => {
+     e.preventDefault()
+     setEnviando(true)
+     setError('')
+     try {
+-      const t = await api(`tarjetas/${tarjeta.id}/${accion}/`, { metodo: 'POST', datos: { ...d, roll: sesion.rol?.id } })
++      const t = await api(`tarjetas/${tarjeta.id}/${accion}/`, { metodo: 'POST', datos: d })
+       onHecho(t)
+     } catch (err) {
+       setError(err.message)
+@@ -109,6 +112,11 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
+ export default function DetalleTarjeta() {
+   const { id } = useParams()
+   const { sesion } = useSesion()
++  const navegar = useNavigate()
++  const [params] = useSearchParams()
++  // ?accion=psa-in: se llega desde "Llegada al PSA" y se abre directamente ese formulario
++  const accionPedida = params.get('accion')
++  const accionAbierta = useRef(false)
+   const [t, setT] = useState(null)
+   const [historial, setHistorial] = useState([])
+   const [accion, setAccion] = useState(null)
+@@ -137,13 +145,35 @@ export default function DetalleTarjeta() {
+     return () => ws?.close()
+   }, [id, sesion.evento.id]) // eslint-disable-line react-hooks/exhaustive-deps
+ 
++  const acciones = t ? ACCIONES_POR_ESTADO[t.estado_traslado] || [] : []
++  const accionPermitida = Boolean(accionPedida) && acciones.includes(accionPedida)
++
++  useEffect(() => {
++    if (t && !accionAbierta.current) {
++      accionAbierta.current = true
++      if (accionPermitida) setAccion(accionPedida)
++    }
++  }, [t, accionPermitida, accionPedida])
++
++  const hecho = (nueva) => {
++    if (accionPedida === 'psa-in' && accion === 'psa-in') {
++      navegar('/buscar?accion=psa-in')  // siguiente victima
++      return
++    }
++    setT(nueva); setAccion(null); cargar()
++  }
++
+   if (error) return <p className="error">{error}</p>
+   if (!t) return <p>Cargando…</p>
+   const c = colorDe(t.triaje)
+-  const acciones = ACCIONES_POR_ESTADO[t.estado_traslado] || []
+ 
+   return (
+     <div className="tarjeta-form">
++      {accionPedida === 'psa-in' && !acciones.includes('psa-in') && (
++        <p className="aviso">{['EXITUS', 'ALTA_IN_SITU'].includes(t.estado_traslado)
++          ? `Esta víctima no puede entrar en el PSA: ${ESTADO[t.estado_traslado]}`
++          : 'Esta víctima ya entró en el PSA'}</p>
++      )}
+       <div className="ficha" style={{ borderColor: c.fondo }}>
+         <div className="ficha-cabecera" style={{ background: c.fondo, color: c.texto }}>
+           <strong>{t.num_t}</strong><span>{c.nombre} · {ESTADO[t.estado_traslado]}</span>
+@@ -167,7 +197,7 @@ export default function DetalleTarjeta() {
+         </div>
+       )}
+       {accion && <FormularioAccion key={accion} accion={accion} tarjeta={t} catalogos={catalogos}
+-        onHecho={(nueva) => { setT(nueva); setAccion(null); cargar() }} />}
++        onHecho={hecho} />}
+ 
+       <h2>Historial</h2>
+       <ol className="historial">
