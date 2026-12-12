@@ -5,6 +5,7 @@ import Inicio from './paginas/Inicio'
 import AltaTarjeta from './paginas/AltaTarjeta'
 import BuscarTarjeta from './paginas/BuscarTarjeta'
 import DetalleTarjeta from './paginas/DetalleTarjeta'
+import PuestoMando from './paginas/PuestoMando'
 import EstadoConexion from './componentes/EstadoConexion'
 
 function Cabecera() {
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/" element={<Protegida conEvento={false}><Inicio /></Protegida>} />
           <Route path="/alta" element={<Protegida><AltaTarjeta /></Protegida>} />
           <Route path="/buscar" element={<Protegida><BuscarTarjeta /></Protegida>} />
+          <Route path="/mando" element={<Protegida><PuestoMando /></Protegida>} />
           <Route path="/tarjeta/:id" element={<Protegida><DetalleTarjeta /></Protegida>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -51,6 +51,7 @@ export default function Inicio() {
     <div className="tarjeta-form">
       <Link to="/alta" className="principal boton">Nueva tarjeta (1er triage)</Link>
       <Link to="/buscar" className="secundario boton">Buscar tarjeta</Link>
+      <Link to="/mando" className="secundario boton">Puesto de mando</Link>
       {resumen && (
         <div className="resumen">
           {TRIAJE.map((t) => {

@@ -71,3 +71,29 @@ button, .boton { font-size: 1rem; border-radius: 10px; padding: 14px 16px; borde
 .microfono { background: #1565c0; color: #fff; font-size: 1.2rem; font-weight: 700; min-height: 64px; }
 .microfono.activo { background: #c62828; animation: latido 1s infinite; }
 @keyframes latido { 50% { opacity: .7; } }
+/* Puesto de mando (pantalla de PC) */
+main:has(.mando) { max-width: none; }
+.mando { display: flex; flex-direction: column; gap: 12px; }
+.mando-cabecera { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.mando-cabecera h1 { margin: 0; text-align: left; }
+.mando-contadores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.mando-contadores > * { border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.mando-contadores strong { font-size: 2.2rem; line-height: 1; }
+.mando-contadores .total { background: #333; color: #fff; }
+.contador.activo { outline: 4px solid #000; outline-offset: 2px; }
+.mando-estados { display: flex; flex-wrap: wrap; gap: 6px 18px; background: #fff; padding: 8px 12px; border-radius: 10px; font-size: .9rem; }
+.mando-cuerpo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.mando-cuerpo section { background: #fff; border-radius: 10px; padding: 8px 12px; overflow: auto; max-height: 520px; }
+.mando-cuerpo h2 { margin-top: 4px; }
+.mapa { height: 520px; border-radius: 10px; background: #ddd; }
+.icono-psa { background: #fff; border: 2px solid #b71c1c; color: #b71c1c; font-weight: 800; font-size: 11px; text-align: center; line-height: 18px; border-radius: 4px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tabla th { text-align: left; color: #666; font-weight: 600; border-bottom: 2px solid #ddd; padding: 6px 4px; position: sticky; top: 0; background: #fff; }
+.tabla td { padding: 6px 4px; border-bottom: 1px solid #eee; }
+.tabla tbody tr { cursor: pointer; }
+.tabla tbody tr:hover { background: #f7f7f7; }
+.tabla .alerta { color: #c62828; font-weight: 700; }
+@media (max-width: 900px) {
+  .mando-contadores { grid-template-columns: repeat(3, 1fr); }
+  .mando-cuerpo { grid-template-columns: 1fr; }
+}
