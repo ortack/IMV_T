@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { etiquetaHospital, ocupacion, ocupacionPsa, tieneGps } from './camas'
+import { etiquetaHospital, evacuacionPorDefecto, ocupacion, ocupacionPsa, tieneGps } from './camas'
 
 describe('camas', () => {
   it('ocupacion del PSA', () => {
@@ -26,5 +26,17 @@ describe('camas', () => {
     const r = ocupacion([{ id: 1, camas: 20 }], [{ id: 7, lugar: 'H' }], ts)
     expect(r.psas[0].ocupadas).toBe(2)
     expect(r.destinos[0]).toMatchObject({ recibidos: 2, graves: 1 })
+  })
+  it('evacuacion por defecto segun el color', () => {
+    const ds = [
+      { id: 1, camas: 30, recibidos: 20, camas_uvi: 6, graves: 1 },
+      { id: 2, camas: 25, recibidos: 2, camas_uvi: 4, graves: 0 },
+      { id: 3, camas: null, camas_uvi: null },
+    ]
+    expect(evacuacionPorDefecto('ROJO', ds)).toEqual({ traslada_a: 1, tipo_recurso: 'SVA' })
+    expect(evacuacionPorDefecto('AZUL', ds)).toEqual({ traslada_a: 1, tipo_recurso: 'SVA' })
+    expect(evacuacionPorDefecto('AMARILLO', ds)).toEqual({ traslada_a: 2, tipo_recurso: 'SVB' })
+    expect(evacuacionPorDefecto('VERDE', ds)).toEqual({})
+    expect(evacuacionPorDefecto('ROJO', [{ id: 3 }])).toEqual({ tipo_recurso: 'SVA' })
   })
 })

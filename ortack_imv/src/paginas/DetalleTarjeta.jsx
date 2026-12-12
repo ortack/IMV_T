@@ -8,7 +8,7 @@ import {
 import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
 import { avisoPsa, pendienteDeSalida } from '../tarjeta/evacuacion'
-import { etiquetaHospital } from '../tarjeta/camas'
+import { etiquetaHospital, evacuacionPorDefecto } from '../tarjeta/camas'
 
 const ACCIONES_POR_ESTADO = {
   TRIADO: ['retriaje', 'psa-in', 'alta-in-situ', 'exitus'],
@@ -47,6 +47,14 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const cambiar = (c) => setD((x) => ({ ...x, ...c }))
+
+  // Asignar evacuacion sin nada asignado: propone hospital y recurso segun el color (ver evacuacionPorDefecto)
+  const propuesta = useRef(false)
+  useEffect(() => {
+    if (accion !== 'evacuacion' || tarjeta.traslada_a || propuesta.current || !catalogos.destinos.length) return
+    propuesta.current = true
+    setD((x) => ({ ...x, ...evacuacionPorDefecto(tarjeta.triaje, catalogos.destinos) }))
+  }, [accion, tarjeta, catalogos.destinos])
 
   // Con un solo PSA activo no hace falta elegirlo
   const psaUnico = accion === 'psa-in' && catalogos.psas.length === 1 ? catalogos.psas[0].id : null

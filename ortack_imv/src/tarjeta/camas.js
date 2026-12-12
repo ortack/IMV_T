@@ -31,3 +31,19 @@ export function ocupacion(psas, destinos, tarjetas) {
     destinos: destinos.map((d) => ({ ...d, recibidos: recibidos[d.id] || 0, graves: graves[d.id] || 0 })),
   }
 }
+
+// Propuesta al abrir "Asignar evacuación" (si no hay nada asignado):
+// rojo o azul -> hospital con mas camas UVI libres y SVA; amarillo -> hospital con mas camas libres y SVB
+export function evacuacionPorDefecto(triaje, destinos) {
+  const grave = ['ROJO', 'AZUL'].includes(triaje)
+  if (!grave && triaje !== 'AMARILLO') return {}
+  const libres = (d) => (grave
+    ? (d.camas_uvi == null ? null : d.camas_uvi - (d.graves || 0))
+    : (d.camas == null ? null : d.camas - (d.recibidos || 0)))
+  let mejor = null
+  for (const d of destinos) {
+    const n = libres(d)
+    if (n != null && (mejor == null || n > mejor.n)) mejor = { id: d.id, n }
+  }
+  return { ...(mejor ? { traslada_a: mejor.id } : {}), tipo_recurso: grave ? 'SVA' : 'SVB' }
+}
