@@ -29,15 +29,23 @@ class AmbulanciaSerializer(serializers.ModelSerializer):
     hospital = serializers.CharField(source='tarjeta.traslada_a.lugar', read_only=True, default=None)
     psa_nombre = serializers.CharField(source='tarjeta.psa.nombre', read_only=True, default=None)
     pos_psa = serializers.CharField(source='tarjeta.pos_psa', read_only=True, default=None)
+    traslados = serializers.SerializerMethodField()
 
     class Meta:
         model = Ambulancia
         fields = ['id', 'evento', 'indicativo', 'tipo_recurso', 'estado', 'tarjeta', 'tarjeta_num', 'tarjeta_triaje',
                   'hospital', 'psa_nombre', 'pos_psa', 'hora_llegada_noria', 'hora_asignada', 'hora_hacia_psa',
-                  'hora_salida']
+                  'hora_salida', 'traslados']
         read_only_fields = ['evento', 'estado', 'tarjeta', 'hora_llegada_noria', 'hora_asignada', 'hora_hacia_psa',
                             'hora_salida']
         validators = []  # el indicativo repetido se comprueba a mano con un mensaje claro
+
+    def get_traslados(self, ambulancia):
+        """Victimas que esta ambulancia ha sacado hacia el hospital en el evento (puede hacer varios viajes)."""
+        if not ambulancia.pk:
+            return 0
+        return Historial.objects.filter(accion='PSA_OUT', tarjeta__evento=ambulancia.evento_id,
+                                        datos__traslada_por=ambulancia.indicativo).count()
 
     def validate_indicativo(self, valor):
         valor = ' '.join(valor.upper().split())

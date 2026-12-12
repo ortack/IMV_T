@@ -105,9 +105,7 @@ function Tabla({ titulo, ruta, consulta = '', columnas, campos, nuevo = {}, acci
 }
 
 const si = (x) => (x ? 'Sí' : 'No')
-const PESTANAS = ['Eventos', 'PSA', 'Usuarios', 'Hospitales', 'Ambulancias']
-const TIPOS_RECURSO = [{ valor: 'SVA', nombre: 'SVA (UVI/VIR)' }, { valor: 'SVB', nombre: 'SVB' },
-  { valor: 'HELICOPTERO', nombre: 'Helicóptero' }, { valor: 'OTRO', nombre: 'Otro' }]
+const PESTANAS = ['Eventos', 'PSA', 'Usuarios', 'Hospitales']
 
 export default function Administracion() {
   const { sesion, actualizar } = useSesion()
@@ -210,17 +208,6 @@ export default function Administracion() {
           ]}
         />
       )}
-
-      {pestana === 'Ambulancias' && (sesion.evento
-        ? <Tabla titulo="Ambulancias" ruta="ambulancias" consulta={`?evento=${sesion.evento.id}`} nuevo={{ evento: sesion.evento.id }}
-            columnas={[
-              { etiqueta: 'Indicativo', valor: (a) => a.indicativo }, { etiqueta: 'Tipo', valor: (a) => a.tipo_recurso },
-              { etiqueta: 'Estado', valor: (a) => a.estado }, { etiqueta: 'Tarjeta', valor: (a) => a.tarjeta_num || '' },
-            ]}
-            campos={[{ campo: 'indicativo', etiqueta: 'Indicativo' },
-              { campo: 'tipo_recurso', etiqueta: 'Tipo', tipo: 'select', opciones: TIPOS_RECURSO }]}
-          />
-        : <p className="aviso">No hay evento activo.</p>)}
 
       {pestana === 'Hospitales' && (
         <Tabla titulo="Hospitales" ruta="destinos" nuevo={{ activo: true }}

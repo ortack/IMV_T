@@ -110,7 +110,7 @@ export default function Noria() {
       <h2>En noria ({enNoria.length})</h2>
       {TIPO_RECURSO.filter((t) => enNoria.some((a) => a.tipo_recurso === t.codigo)).map((t) => (
         <p key={t.codigo}><strong>{t.nombre}:</strong> {enNoria.filter((a) => a.tipo_recurso === t.codigo)
-          .map((a) => `${a.indicativo} (${hora(a.hora_llegada_noria)})`).join(', ')}</p>
+          .map((a) => `${a.indicativo} (${hora(a.hora_llegada_noria)}${a.traslados ? ` · ${a.traslados} ${a.traslados === 1 ? 'traslado' : 'traslados'}` : ''})`).join(', ')}</p>
       ))}
       {!enNoria.length && <p className="nota">No hay ambulancias libres en la noria.</p>}
 

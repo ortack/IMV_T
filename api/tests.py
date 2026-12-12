@@ -246,7 +246,7 @@ class AdministracionTests(APITestCase):
         self.assertTrue(self.client.get('/api/me/').data['es_admin'])
         self.client.force_authenticate(self.normal)
         self.assertFalse(self.client.get('/api/me/').data['es_admin'])
-        for ruta in ('eventos', 'psas', 'usuarios', 'destinos', 'ambulancias'):
+        for ruta in ('eventos', 'psas', 'usuarios', 'destinos'):
             self.assertEqual(self.client.get(f'/api/admin/{ruta}/').status_code, 403, ruta)
         staff = User.objects.create_user('staff', password='clave-segura-123', is_staff=True)
         self.client.force_authenticate(staff)
@@ -396,6 +396,12 @@ class NoriaTests(APITestCase):
         self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
         r = self.client.post(f'/api/ambulancias/{amb}/vuelve-noria/')
         self.assertEqual((r.data['estado'], r.data['tarjeta']), ('EN_NORIA', None))
+        # la misma ambulancia recoge otra victima en el mismo evento; la primera conserva quien la llevo
+        r = self.client.post(f'/api/tarjetas/{otra}/evacuacion/', {'traslada_a': self.h.id, 'ambulancia': amb}, format='json')
+        self.assertEqual((r.status_code, r.data['traslada_por']), (200, 'UVI 7'))
+        self.assertEqual(self.client.get(f'/api/tarjetas/{tid}/').data['traslada_por'], 'UVI 7')
+        lista = self.client.get(f'/api/eventos/{self.e.id}/ambulancias/').data
+        self.assertEqual((len(lista), lista[0]['traslados']), (1, 1))
 
     def test_cambiar_de_ambulancia_y_exitus_la_liberan(self):
         a1, a2 = self._entrada('SVB 1', 'SVB').data['id'], self._entrada('SVB 2', 'SVB').data['id']

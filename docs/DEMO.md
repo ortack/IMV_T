@@ -135,4 +135,4 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 4. **noria** recibe la alarma, avisa a la ambulancia de la tarjeta que lleva y pulsa *Informada · enviada al PSA*.
 5. **evacuacion** ve la víctima «Ambulancia en camino al PSA» en *Pendientes de salida* y, cuando llega, confirma la salida hacia el hospital (la ambulancia pasa a *Trasladando*).
 
-Abre cada usuario en una pestaña o dispositivo distinto para verlo en tiempo real. El sonido de las alarmas se puede apagar en cada pantalla. En la demo ya hay víctimas en cada fase y 6 ambulancias libres en la noria. Las ambulancias también se gestionan en *Administración → Ambulancias*.
+Abre cada usuario en una pestaña o dispositivo distinto para verlo en tiempo real. El sonido de las alarmas se puede apagar en cada pantalla. En la demo ya hay víctimas en cada fase y 6 ambulancias libres en la noria. Las ambulancias no se dan de alta en la administración: entran en la noria al llegar, y una misma ambulancia puede hacer varios traslados en el evento (al volver, «Vuelve a noria» o una nueva entrada con el mismo indicativo).

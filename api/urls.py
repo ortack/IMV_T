@@ -8,7 +8,6 @@ admin_api.register('eventos', administracion.EventoAdmin, basename='admin-evento
 admin_api.register('psas', administracion.PsaAdmin, basename='admin-psas')
 admin_api.register('usuarios', administracion.UsuarioAdmin, basename='admin-usuarios')
 admin_api.register('destinos', administracion.DestinoAdmin, basename='admin-destinos')
-admin_api.register('ambulancias', administracion.AmbulanciaAdmin, basename='admin-ambulancias')
 
 urlpatterns = [
     path('', views.getRoutes, name='getRoutes'),
