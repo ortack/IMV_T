@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ambulanciaSugerida, ambulanciasElegibles, contarAmbulancias, etiquetaAmbulancia, fusionarAmbulancia, plazasPorTipo, porAvisar,
+  ambulanciaSugerida, ambulanciasElegibles, candidatosParaLlenar, contarAmbulancias, etiquetaAmbulancia, fusionarAmbulancia, plazasPorTipo, porAvisar,
 } from './noria'
 
 const p = (id, fase = 'AMBULANCIA_EN_CAMINO') => ({ id, num_t: `T-${id}`, fase_evacuacion: fase })
@@ -37,5 +37,20 @@ describe('noria', () => {
     expect(l[1].estado).toBe('ASIGNADA')
     expect(fusionarAmbulancia(lista, { id: 9, estado: 'EN_NORIA' })).toHaveLength(6)
     expect(contarAmbulancias(lista)).toEqual({ EN_NORIA: 2, ASIGNADA: 1, HACIA_PSA: 1, TRASLADANDO: 1 })
+  })
+  it('propone llenar la ambulancia con victimas del mismo hospital y PSA', () => {
+    const t = { id: 1, traslada_a: 7, psa: 1 }
+    const amb = { plazas: 3, pacientes: [{ id: 1 }] }
+    const esperando = [
+      { id: 2, traslada_a: 7, psa: 1, fase_evacuacion: 'HOSPITAL_ASIGNADO', triaje: 'AMARILLO' },
+      { id: 3, traslada_a: 8, psa: 1, fase_evacuacion: 'HOSPITAL_ASIGNADO' },
+      { id: 4, traslada_a: 7, psa: 2, fase_evacuacion: 'HOSPITAL_ASIGNADO' },
+      { id: 5, traslada_a: 7, psa: 1, fase_evacuacion: 'HOSPITAL_ASIGNADO', triaje: 'ROJO' },
+    ]
+    const r = candidatosParaLlenar(t, amb, esperando)
+    expect(r.libres).toBe(2)
+    expect(r.candidatos.map((x) => x.id)).toEqual([5, 2])  // primero el rojo
+    expect(candidatosParaLlenar(t, { plazas: 1, pacientes: [{ id: 1 }] }, esperando)).toEqual({ libres: 0, candidatos: [] })
+    expect(candidatosParaLlenar(t, null, esperando).candidatos).toEqual([])
   })
 })

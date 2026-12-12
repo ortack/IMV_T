@@ -49,3 +49,14 @@ export function fusionarAmbulancia(lista, a) {
 export function contarAmbulancias(lista) {
   return Object.fromEntries(Object.keys(ESTADO_AMBULANCIA).map((e) => [e, lista.filter((a) => a.estado === e).length]))
 }
+
+// Al confirmar la salida: si a la ambulancia le quedan plazas, victimas del mismo PSA que esperan ambulancia
+// con destino al mismo hospital, para proponer subirlas (como mucho tantas como plazas libres)
+export function candidatosParaLlenar(tarjeta, ambulancia, esperando) {
+  const libres = ambulancia ? Math.max(plazasLibres(ambulancia), 0) : 0
+  const gravedad = (t) => ({ ROJO: 0, AZUL: 1, AMARILLO: 2 }[t.triaje] ?? 3)
+  const candidatos = libres ? esperando.filter((t) => t.id !== tarjeta.id && t.traslada_a === tarjeta.traslada_a
+    && t.psa === tarjeta.psa && t.fase_evacuacion === 'HOSPITAL_ASIGNADO')
+    .sort((a, b) => gravedad(a) - gravedad(b) || a.id - b.id) : []  // primero los mas graves y los que mas esperan
+  return { libres, candidatos }
+}

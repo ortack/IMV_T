@@ -525,3 +525,25 @@ class FlujoTrasladoTests(APITestCase):
 
     def test_solicitud_necesita_recurso(self):
         self.assertEqual(self.post('solicitar-traslado').status_code, 400)
+
+    def test_anadir_en_la_salida_a_pacientes_del_mismo_hospital(self):
+        """Evacuacion, al confirmar la salida, sube a la ambulancia otra victima que esperaba ambulancia."""
+        amb = self.client.post(f'/api/eventos/{self.e.id}/ambulancias/', {'indicativo': 'SVB 4', 'tipo_recurso': 'SVB'},
+                               format='json').data['id']
+        otra = self.client.post('/api/tarjetas/', {'evento': self.e.id, 'num_t': 'TASSICA-2-0942', 'triaje_ini': 'AMARILLO',
+                                                   'paso_start': 7, 'sexo': 'HOMBRE', 'grupo_edad': 'ADULTO'},
+                                format='json').data['id']
+        for tid in (self.t, otra):
+            self.client.post(f'/api/tarjetas/{tid}/psa-in/', {'psa': self.psa.id}, format='json')
+            self.client.post(f'/api/tarjetas/{tid}/solicitar-traslado/', {'tipo_recurso': 'SVB'}, format='json')
+            self.client.post(f'/api/tarjetas/{tid}/asignar-hospital/', {'traslada_a': self.h.id}, format='json')
+        self.post('asignar-ambulancia', {'ambulancia': amb})
+        self.client.post(f'/api/ambulancias/{amb}/hacia-psa/')
+        # la otra (hospital asignado, sin ambulancia) se sube y salen juntas
+        r = self.client.post(f'/api/tarjetas/{otra}/asignar-ambulancia/', {'ambulancia': amb}, format='json')
+        self.assertEqual((r.status_code, r.data['traslada_por']), (200, 'SVB 4'))
+        self.client.post(f'/api/tarjetas/{otra}/salida/', {}, format='json')
+        r = self.post('salida')
+        self.assertEqual(r.data['ambulancia']['estado'], 'TRASLADANDO')
+        acciones = list(Historial.objects.filter(tarjeta=otra).order_by('id').values_list('accion', flat=True))
+        self.assertEqual(acciones[-2:], ['ASIGNAR_AMBULANCIA', 'PSA_OUT'])

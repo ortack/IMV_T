@@ -7,25 +7,34 @@ import { FASE, avisoPsa, avisoSalida, esEvacuacion } from '../tarjeta/evacuacion
 import LectorCodigo, { lectorDisponible } from '../componentes/LectorCodigo'
 import Opciones from '../componentes/Opciones'
 import { ocupacionPsa } from '../tarjeta/camas'
+import { candidatosParaLlenar } from '../tarjeta/noria'
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '')
 
 // Ventana para que el Responsable de Evacuacion confirme quien lo evacua y que sale
 // companeros: otros pacientes de la misma ambulancia que aun no han salido (salen todos juntos por defecto)
-export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [] }) {
+// ambulancia + esperando: si le quedan plazas, propone subir victimas que esperan ambulancia para el mismo hospital
+export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [], ambulancia = null, esperando = [] }) {
   const [todos, setTodos] = useState(true)
+  const { libres, candidatos } = candidatosParaLlenar(tarjeta, ambulancia, esperando)
+  const [anadir, setAnadir] = useState(() => candidatos.slice(0, libres).map((t) => t.id))
+  const cambiarAnadir = (id, si) => setAnadir((l) => (si ? (l.length < libres ? [...l, id] : l) : l.filter((x) => x !== id)))
   const [recurso, setRecurso] = useState(tarjeta.tipo_recurso || '')
   const [indicativo, setIndicativo] = useState(tarjeta.traslada_por || '')
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const c = colorDe(tarjeta.triaje)
 
-  const confirmar = async () => {
+  const confirmar = async (anadir) => {
     setEnviando(true)
     setError('')
     try {
       const datos = { tipo_recurso: recurso, traslada_por: indicativo.trim() }
-      for (const c of todos ? companeros : []) await api(`tarjetas/${c.id}/salida/`, { metodo: 'POST', datos })
+      // primero se suben a la ambulancia las victimas propuestas y despues salen todos
+      for (const id of anadir) await api(`tarjetas/${id}/asignar-ambulancia/`, { metodo: 'POST', datos: { ambulancia: ambulancia.id } })
+      for (const id of [...(todos ? companeros.map((c) => c.id) : []), ...anadir]) {
+        await api(`tarjetas/${id}/salida/`, { metodo: 'POST', datos })
+      }
       onHecho(await api(`tarjetas/${tarjeta.id}/salida/`, { metodo: 'POST', datos }))
     } catch (e) {
       setError(e.message)
@@ -48,13 +57,37 @@ export function ConfirmarSalida({ tarjeta, onCancelar, onHecho, companeros = [] 
             Salen también los otros pacientes de {tarjeta.traslada_por}: {companeros.map((c) => `${c.num_t} → ${c.traslada_a_nombre}`).join(', ')}</label>
         )}
         <p className="modal-destino">Hospital: <strong>{tarjeta.traslada_a_nombre}</strong></p>
+        {candidatos.length > 0 && (
+          <div className="aviso">
+            <p>Quedan {libres} {libres === 1 ? 'plaza libre' : 'plazas libres'} en {ambulancia.indicativo} y hay víctimas
+              esperando ambulancia para {tarjeta.traslada_a_nombre}. ¿Las añades a este viaje?</p>
+            {candidatos.map((t) => {
+              const ct = colorDe(t.triaje)
+              return (
+                <label key={t.id} className="check">
+                  <input type="checkbox" checked={anadir.includes(t.id)} disabled={!anadir.includes(t.id) && anadir.length >= libres}
+                    onChange={(e) => cambiarAnadir(t.id, e.target.checked)} />
+                  <span className="chip" style={{ background: ct.fondo, color: ct.texto }}>{ct.nombre}</span> {t.num_t}
+                  {t.tipo_recurso && t.tipo_recurso !== ambulancia.tipo_recurso && <small> (pidió {t.tipo_recurso})</small>}
+                </label>
+              )
+            })}
+          </div>
+        )}
         <p>¿Quién lo evacua?</p>
         <Opciones opciones={TIPO_RECURSO} valor={recurso} onChange={setRecurso} />
         <label>Indicativo<input value={indicativo} onChange={(e) => setIndicativo(e.target.value)} placeholder="UVI 12" /></label>
         {error && <p className="error">{error}</p>}
-        <button className="principal" disabled={enviando || !recurso || !indicativo.trim()} onClick={confirmar}>
-          {enviando ? 'Guardando…' : todos && companeros.length ? `Confirmar salida de los ${companeros.length + 1} pacientes` : 'Confirmar salida hacia el hospital'}
+        <button className="principal" disabled={enviando || !recurso || !indicativo.trim()} onClick={() => confirmar(anadir)}>
+          {(() => {
+            const n = 1 + (todos ? companeros.length : 0) + anadir.length
+            return enviando ? 'Guardando…' : anadir.length ? `Añadir y confirmar salida (${n} pacientes)`
+              : n > 1 ? `Confirmar salida de los ${n} pacientes` : 'Confirmar salida hacia el hospital'
+          })()}
         </button>
+        {anadir.length > 0 && (
+          <button className="secundario" disabled={enviando || !recurso || !indicativo.trim()} onClick={() => confirmar([])}>Salir sin añadirlos</button>
+        )}
         <button className="secundario" disabled={enviando} onClick={onCancelar}>Cancelar</button>
       </div>
     </div>

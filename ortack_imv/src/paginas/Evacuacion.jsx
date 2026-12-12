@@ -126,6 +126,7 @@ export default function Evacuacion() {
         onHecho={hecho((t) => `${t.traslada_por} asignada a ${t.num_t}: avisado el Responsable de Noria`)} />}
       {abierta?.modo === 'salida' && <ConfirmarSalida tarjeta={abierta.t} onCancelar={() => setAbierta(null)}
         companeros={abierta.t.ambulancia ? porSalir.filter((x) => x.id !== abierta.t.id && x.ambulancia?.id === abierta.t.ambulancia.id) : []}
+        ambulancia={noria.find((a) => a.id === abierta.t.ambulancia?.id) || null} esperando={porAsignar}
         onHecho={hecho((t) => `${t.traslada_por} ha salido hacia el hospital`)} />}
     </div>
   )
