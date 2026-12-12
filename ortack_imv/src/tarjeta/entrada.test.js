@@ -23,7 +23,8 @@ describe('rutaInicial', () => {
 describe('datosSesion', () => {
   it('toma evento y funcion de /api/me/', () => {
     const me = { username: 'r', evento: { id: 1, nombre: 'Sim' }, rol: { id: 5, codigo: 'X', nombre: 'X' } }
-    expect(datosSesion(me)).toEqual({ evento: me.evento, rol: me.rol })
-    expect(datosSesion({})).toEqual({ evento: null, rol: null })
+    expect(datosSesion(me)).toEqual({ evento: me.evento, rol: me.rol, psa: null })
+    expect(datosSesion({ ...me, psa: { id: 2, nombre: 'PSA 1' } }).psa).toEqual({ id: 2, nombre: 'PSA 1' })
+    expect(datosSesion({})).toEqual({ evento: null, rol: null, psa: null })
   })
 })

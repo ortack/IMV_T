@@ -24,10 +24,10 @@ logger = logging.getLogger(DJANGO_LOGGER)
 
 RUTAS = [
     ('POST', '/api/login/', 'Usuario y contrasena -> token'),
-    ('GET', '/api/me/', 'Usuario conectado, su funcion y el evento activo'),
+    ('GET', '/api/me/', 'Usuario conectado, su funcion, su PSA y el evento activo'),
     ('GET', '/api/eventos/', 'Eventos'),
     ('GET', '/api/eventos/<id>/', 'Un evento'),
-    ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1, ?asignadas=1)'),
+    ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1, ?asignadas=1, ?psa=, ?en_psa=1)'),
     ('GET', '/api/eventos/<id>/psas/', 'PSA del evento'),
     ('GET', '/api/eventos/<id>/resumen/', 'Contadores por color y por estado'),
     ('GET', '/api/destinos/', 'Hospitales de destino activos'),
@@ -116,11 +116,12 @@ def getRoutes(request):
 @api_view(['GET'])
 def me(request):
     """Usuario conectado, su funcion asignada y el evento activo (la app entra directamente en el)."""
-    perfil = PerfilUsuario.objects.filter(usuario=request.user).select_related('roll').first()
+    perfil = PerfilUsuario.objects.filter(usuario=request.user).select_related('roll', 'psa').first()
     evento = Evento.activo_actual()
     return Response({'id': request.user.id, 'username': request.user.username,
                      'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff,
                      'rol': RollSerializer(perfil.roll).data if perfil and perfil.roll else None,
+                     'psa': {'id': perfil.psa.id, 'nombre': perfil.psa.nombre} if perfil and perfil.psa else None,
                      'evento': {'id': evento.id, 'nombre': evento.nombre} if evento else None})
 
 
@@ -157,6 +158,10 @@ def getTarjetas(request, evento_id):
         tarjetas = tarjetas.filter(estado_traslado__in=request.GET['estado'].split(','))
     if request.GET.get('triaje'):
         tarjetas = tarjetas.filter(triaje__in=request.GET['triaje'].split(','))
+    if request.GET.get('psa'):
+        tarjetas = tarjetas.filter(psa=request.GET['psa'])
+    if request.GET.get('en_psa') == '1':  # siguen fisicamente en el PSA
+        tarjetas = tarjetas.filter(estado_traslado__in=('EN_PSA', 'PENDIENTE_EVACUACION'))
     if request.GET.get('asignadas') == '1':  # con hospital y equipo de evacuacion asignados
         tarjetas = tarjetas.filter(traslada_a__isnull=False).exclude(traslada_por='')
     if request.GET.get('activas') == '1':

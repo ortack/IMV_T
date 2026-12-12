@@ -37,11 +37,11 @@ npm run dev:https
   | `triage` | Mando de Triage | *Nueva tarjeta* |
   | `registro` | Registro y Filiación | *Nueva tarjeta* |
   | `entrada_psa` | Entrada al PSA | *Llegada al PSA*: solo víctimas con el 1er triage; al pulsar una (o escanearla) se abre su *Entrada en PSA* y al confirmar vuelve a la lista |
-  | `asistencial` | Mando Médico del Área Asistencial | Menú de inicio |
+  | `asistencial` | Mando Médico del Área Asistencial | Inicio con los totales arriba y las víctimas que siguen en *su* PSA (PSA 1). Desde la ficha hace el 2º triage y asigna la evacuación |
   | `evacuacion` | Responsable de Evacuación | *Pendientes de salida* (solo víctimas con hospital y equipo asignados) |
 
   Los crea `python manage.py cargar_demo --settings=IMV_T.settings_demo`. La función de
-  otros usuarios se asigna en el admin de Django (Usuarios → *Función en el IMV*). Solo
+  otros usuarios, y su PSA, se asignan en el admin de Django (Usuarios → *Función en el IMV*). Solo
   hay un evento activo: al activar uno en el admin se desactivan los demás.
 
 El certificado es autofirmado: la primera vez el navegador avisa. Pulsa

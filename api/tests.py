@@ -214,3 +214,19 @@ class EntradaDirectaTests(APITestCase):
         self.client.post('/api/tarjetas/', datos, format='json')
         r = self.client.get(f'/api/eventos/{e.id}/tarjetas/?estado=TRIADO')
         self.assertEqual([x['num_t'] for x in r.data], ['TASSICA-2-0901'])
+
+    def test_perfil_con_psa_y_filtro_por_psa(self):
+        e = Evento.objects.create(nombre='Sim', latitud=40.4, longitud=-3.7, codigo='S')
+        psa1 = Psa.objects.create(nombre='PSA 1', latitud=40.4, longitud=-3.7, codigo='P1', evento=e)
+        psa2 = Psa.objects.create(nombre='PSA 2', latitud=40.4, longitud=-3.7, codigo='P2', evento=e)
+        perfil = self.user.perfil
+        perfil.psa = psa1
+        perfil.save()
+        self.assertEqual(self.client.get('/api/me/').data['psa'], {'id': psa1.id, 'nombre': 'PSA 1'})
+        for num, psa in (('TASSICA-2-0911', psa1), ('TASSICA-2-0912', psa2)):
+            r = self.client.post('/api/tarjetas/', {'evento': e.id, 'num_t': num, 'triaje_ini': 'AMARILLO',
+                                                    'paso_start': 7, 'sexo': 'MUJER', 'grupo_edad': 'ADULTO'},
+                                 format='json')
+            self.client.post(f"/api/tarjetas/{r.data['id']}/psa-in/", {'psa': psa.id}, format='json')
+        r = self.client.get(f'/api/eventos/{e.id}/tarjetas/?en_psa=1&psa={psa1.id}')
+        self.assertEqual([x['num_t'] for x in r.data], ['TASSICA-2-0911'])

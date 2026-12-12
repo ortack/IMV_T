@@ -54,13 +54,15 @@ function ConfirmarSalida({ tarjeta, onCancelar, onHecho }) {
   )
 }
 
-export default function BuscarTarjeta() {
+// modo="mi-psa": victimas que siguen en el PSA del usuario (Mando Medico del Area Asistencial)
+export default function BuscarTarjeta({ modo } = {}) {
   const { sesion } = useSesion()
   const navegar = useNavigate()
   const [params] = useSearchParams()
   // ?accion=psa-in: "Llegada al PSA", solo victimas con el 1er triage; al elegir una se abre su entrada al PSA
-  const llegadaPsa = params.get('accion') === 'psa-in'
-  const evacuacion = !llegadaPsa && esEvacuacion(sesion.rol)
+  const miPsa = modo === 'mi-psa'
+  const llegadaPsa = !miPsa && params.get('accion') === 'psa-in'
+  const evacuacion = !miPsa && !llegadaPsa && esEvacuacion(sesion.rol)
   const [num, setNum] = useState('')
   const [camara, setCamara] = useState(false)
   const [error, setError] = useState('')
@@ -69,7 +71,9 @@ export default function BuscarTarjeta() {
   const [confirmando, setConfirmando] = useState(null)
 
   // El Responsable de Evacuacion solo ve las que ya tienen hospital y equipo asignados
-  const ruta = llegadaPsa
+  const ruta = miPsa
+    ? `eventos/${sesion.evento.id}/tarjetas/?en_psa=1${sesion.psa ? `&psa=${sesion.psa.id}` : ''}`
+    : llegadaPsa
     ? `eventos/${sesion.evento.id}/tarjetas/?estado=TRIADO`
     : evacuacion
       ? `eventos/${sesion.evento.id}/tarjetas/?estado=PENDIENTE_EVACUACION&asignadas=1`
@@ -78,7 +82,7 @@ export default function BuscarTarjeta() {
   useEffect(() => { cargar() }, [cargar])
 
   // Estas listas cambian cuando otros equipos registran victimas o asignan traslados: se refrescan solas
-  const tiempoReal = evacuacion || llegadaPsa
+  const tiempoReal = evacuacion || llegadaPsa || miPsa
   useEffect(() => {
     if (!tiempoReal) return undefined
     let ws
@@ -133,8 +137,11 @@ export default function BuscarTarjeta() {
       {camara && <LectorCodigo onLeido={leido} onCerrar={() => setCamara(false)} />}
       {error && <p className="error">{error}</p>}
       {ok && <p className="ok">{ok}</p>}
-      <h2>{llegadaPsa ? `Llegada al PSA (${filtradas.length})`
+      {miPsa && !sesion.psa && <p className="aviso">No tienes PSA asignado: se muestran todos. Pide al administrador que te asigne un PSA.</p>}
+      <h2>{miPsa ? `${sesion.psa?.nombre || 'Todos los PSA'} · ${filtradas.length} víctimas`
+        : llegadaPsa ? `Llegada al PSA (${filtradas.length})`
         : evacuacion ? `Pendientes de salida (${filtradas.length})` : `Víctimas activas (${filtradas.length})`}</h2>
+      {miPsa && filtradas.length === 0 && <p className="nota">No hay víctimas en el PSA.</p>}
       {llegadaPsa && filtradas.length === 0 && <p className="nota">No hay víctimas pendientes de entrar en el PSA.</p>}
       {evacuacion && filtradas.length === 0 && <p className="nota">No hay víctimas con evacuación asignada.</p>}
       <ul className="lista-tarjetas">
@@ -144,7 +151,8 @@ export default function BuscarTarjeta() {
             <span className="chip" style={{ background: c.fondo, color: c.texto }}>{c.nombre}</span>
             <strong>{t.num_t}</strong>
             <small>{evacuacion ? `${t.traslada_a_nombre} · ${t.traslada_por}`
-              : llegadaPsa ? `1er triage ${hora(t.hora_ini)}` : ESTADO[t.estado_traslado]}</small>
+              : llegadaPsa ? `1er triage ${hora(t.hora_ini)}`
+                : miPsa ? [t.pos_psa, ESTADO[t.estado_traslado]].filter(Boolean).join(' · ') : ESTADO[t.estado_traslado]}</small>
           </>
           return (
             <li key={t.id}>

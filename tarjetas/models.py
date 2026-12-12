@@ -215,6 +215,8 @@ class PerfilUsuario(models.Model):
     # Funcion (tarjeta de funcion del IMV) que tiene asignada cada usuario
     usuario = models.OneToOneField(settings.AUTH_USER_MODEL, models.CASCADE, related_name='perfil')
     roll = models.ForeignKey(Roll, models.SET_NULL, blank=True, null=True, verbose_name='funcion')
+    # PSA en el que trabaja (p. ej. el Mando Medico del Area Asistencial solo ve las victimas de su PSA)
+    psa = models.ForeignKey(Psa, models.SET_NULL, blank=True, null=True, verbose_name='PSA')
 
     class Meta:
         verbose_name = 'perfil de usuario'

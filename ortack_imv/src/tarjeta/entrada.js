@@ -12,7 +12,7 @@ export function rutaInicial(rol) {
 
 // Datos de /api/me/ que guarda la sesion
 export function datosSesion(me) {
-  return { evento: me?.evento || null, rol: me?.rol || null }
+  return { evento: me?.evento || null, rol: me?.rol || null, psa: me?.psa || null }
 }
 
 // Al abrir la app (o tras el login) se salta una vez a la pantalla de la funcion;

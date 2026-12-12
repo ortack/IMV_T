@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useSesion } from '../sesion'
 import { colorDe, TRIAJE } from '../tarjeta/constantes'
 import { datosSesion, entradaPendiente, marcarEntrada, rutaInicial } from '../tarjeta/entrada'
+import BuscarTarjeta from './BuscarTarjeta'
 
 export default function Inicio() {
   const { sesion, actualizar } = useSesion()
@@ -16,7 +17,7 @@ export default function Inicio() {
     api('me/')
       .then((me) => {
         const d = datosSesion(me)
-        if (d.evento?.id !== sesion.evento?.id || d.rol?.id !== sesion.rol?.id) actualizar(d)
+        if (d.evento?.id !== sesion.evento?.id || d.rol?.id !== sesion.rol?.id || d.psa?.id !== sesion.psa?.id) actualizar(d)
       })
       .catch((e) => setError(e.message))
       .finally(() => setComprobado(true))
@@ -49,24 +50,39 @@ export default function Inicio() {
     if (ruta !== '/') return <Navigate to={ruta} replace />
   }
 
+  const totales = resumen && (
+    <div className="resumen">
+      {TRIAJE.map((t) => {
+        const c = colorDe(t.codigo)
+        return (
+          <div key={t.codigo} style={{ background: c.fondo, color: c.texto }}>
+            <strong>{resumen.por_triaje[t.codigo] || 0}</strong>
+            <small>{c.nombre}</small>
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  // Mando Medico del Area Asistencial: totales arriba y directamente las victimas de su PSA
+  if (sesion.rol?.codigo === 'MANDO_ASISTENCIAL') {
+    return (
+      <>
+        <div className="tarjeta-form">
+          {totales}
+          <Link to="/mando" className="secundario boton pequeno">Puesto de mando</Link>
+        </div>
+        <BuscarTarjeta modo="mi-psa" />
+      </>
+    )
+  }
+
   return (
     <div className="tarjeta-form">
       <Link to="/alta" className="principal boton">Nueva tarjeta (1er triage)</Link>
       <Link to="/buscar" className="secundario boton">Buscar tarjeta</Link>
       <Link to="/mando" className="secundario boton">Puesto de mando</Link>
-      {resumen && (
-        <div className="resumen">
-          {TRIAJE.map((t) => {
-            const c = colorDe(t.codigo)
-            return (
-              <div key={t.codigo} style={{ background: c.fondo, color: c.texto }}>
-                <strong>{resumen.por_triaje[t.codigo] || 0}</strong>
-                <small>{c.nombre}</small>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {totales}
     </div>
   )
 }

@@ -49,6 +49,12 @@ class Command(BaseCommand):
         if not Evento.objects.filter(activo=True).exists():
             evento.activo = True
             evento.save()
+        # El Mando Medico del Area Asistencial trabaja en el PSA del evento activo
+        psa = Psa.objects.filter(evento=Evento.activo_actual(), activo=True).first()
+        perfil = PerfilUsuario.objects.filter(usuario__username='asistencial', psa__isnull=True).first()
+        if psa and perfil:
+            perfil.psa = psa
+            perfil.save()
         self.stdout.write(self.style.SUCCESS('Datos de demo listos'))
 
     def _funcion(self, usuario, codigo):
