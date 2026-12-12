@@ -28,7 +28,17 @@ class Evento(models.Model):
 
     def __str__(self):
         return self.nombre
-    
+
+    def save(self, *args, **kwargs):
+        # Solo puede haber un evento activo: al activar uno se desactivan los demas
+        super().save(*args, **kwargs)
+        if self.activo:
+            Evento.objects.filter(activo=True).exclude(pk=self.pk).update(activo=False)
+
+    @classmethod
+    def activo_actual(cls):
+        return cls.objects.filter(activo=True).order_by('-id').first()
+
 class Psa(models.Model):
     nombre = models.CharField(max_length=100, blank=False, null=False)
     descripcion = models.CharField(max_length=200, blank=True, null=True)
@@ -199,7 +209,21 @@ class Roll(models.Model):
     
     def __str__(self):
         return self.nombre
-    
+
+
+class PerfilUsuario(models.Model):
+    # Funcion (tarjeta de funcion del IMV) que tiene asignada cada usuario
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, models.CASCADE, related_name='perfil')
+    roll = models.ForeignKey(Roll, models.SET_NULL, blank=True, null=True, verbose_name='funcion')
+
+    class Meta:
+        verbose_name = 'perfil de usuario'
+        verbose_name_plural = 'perfiles de usuario'
+
+    def __str__(self):
+        return f'{self.usuario} - {self.roll or "sin funcion"}'
+
+
 class Historial(models.Model):
     ACCION = (
         ('ALTA', 'Alta de tarjeta (1er triage)'),

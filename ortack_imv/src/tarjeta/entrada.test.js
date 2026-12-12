@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest'
+import { datosSesion, rutaInicial } from './entrada'
+
+describe('rutaInicial', () => {
+  it('registro y filiacion entra en el alta de tarjeta', () => {
+    expect(rutaInicial({ codigo: 'REGISTRO_FILIACION' })).toBe('/alta')
+  })
+  it('responsable de evacuacion entra en el buscador', () => {
+    expect(rutaInicial({ codigo: 'RESPONSABLE_EVACUACION' })).toBe('/buscar')
+  })
+  it('el resto de funciones y sin funcion van al inicio', () => {
+    expect(rutaInicial({ codigo: 'JEFE_DISPOSITIVO' })).toBe('/')
+    expect(rutaInicial(null)).toBe('/')
+  })
+})
+
+describe('datosSesion', () => {
+  it('toma evento y funcion de /api/me/', () => {
+    const me = { username: 'r', evento: { id: 1, nombre: 'Sim' }, rol: { id: 5, codigo: 'X', nombre: 'X' } }
+    expect(datosSesion(me)).toEqual({ evento: me.evento, rol: me.rol })
+    expect(datosSesion({})).toEqual({ evento: null, rol: null })
+  })
+})

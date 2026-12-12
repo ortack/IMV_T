@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useSesion } from '../sesion'
+import { datosSesion, marcarEntrada, rutaInicial } from '../tarjeta/entrada'
 
 export default function Login() {
   const { actualizar } = useSesion()
@@ -17,8 +18,12 @@ export default function Login() {
     setError('')
     try {
       const r = await api('login/', { metodo: 'POST', datos: { username: usuario, password: clave }, token: '' })
-      actualizar({ token: r.token, usuario: r.username, evento: null, rol: null })
-      navegar('/')
+      // Evento activo y funcion del usuario: se entra directamente, sin elegir nada
+      const me = await api('me/', { token: r.token })
+      const datos = datosSesion(me)
+      actualizar({ token: r.token, usuario: r.username, ...datos })
+      marcarEntrada()
+      navegar(datos.evento && datos.rol ? rutaInicial(datos.rol) : '/', { replace: true })
     } catch (err) {
       setError(err.status === 400 ? 'Usuario o contraseña incorrectos' : `No se pudo conectar: ${err.message}`)
     } finally {

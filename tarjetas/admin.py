@@ -1,11 +1,38 @@
 from django.contrib import admin
-from .models import Evento, Tarjeta, Roll, Destino, Historial,Patologia,Psa
-    
-# Register your models here.
-admin.site.register(Evento)
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import User
+
+from .models import Evento, Tarjeta, Roll, Destino, Historial, Patologia, PerfilUsuario, Psa
+
+
+class PerfilInline(admin.StackedInline):
+    model = PerfilUsuario
+    can_delete = False
+    verbose_name_plural = 'Funcion en el IMV'
+
+
+class UsuarioAdmin(UserAdmin):
+    inlines = [PerfilInline]
+    list_display = UserAdmin.list_display + ('funcion',)
+
+    @admin.display(description='Funcion')
+    def funcion(self, obj):
+        perfil = getattr(obj, 'perfil', None)
+        return perfil.roll if perfil else None
+
+
+@admin.register(Evento)
+class EventoAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'codigo', 'lugar', 'fecha', 'activo')
+    list_filter = ('activo',)
+
+
+admin.site.unregister(User)
+admin.site.register(User, UsuarioAdmin)
 admin.site.register(Tarjeta)
 admin.site.register(Roll)
 admin.site.register(Destino)
 admin.site.register(Patologia)
 admin.site.register(Historial)
 admin.site.register(Psa)
+admin.site.register(PerfilUsuario)

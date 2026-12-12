@@ -1,0 +1,20 @@
+// Pantalla en la que entra cada funcion al abrir la app.
+const RUTA_POR_FUNCION = {
+  REGISTRO_FILIACION: '/alta',
+  RESPONSABLE_EVACUACION: '/buscar',
+}
+
+export function rutaInicial(rol) {
+  return RUTA_POR_FUNCION[rol?.codigo] || '/'
+}
+
+// Datos de /api/me/ que guarda la sesion
+export function datosSesion(me) {
+  return { evento: me?.evento || null, rol: me?.rol || null }
+}
+
+// Al abrir la app (o tras el login) se salta una vez a la pantalla de la funcion;
+// despues "IMV" en la cabecera lleva al menu de inicio normalmente.
+let entradaHecha = false
+export const entradaPendiente = () => !entradaHecha
+export const marcarEntrada = () => { entradaHecha = true }

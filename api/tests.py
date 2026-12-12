@@ -139,3 +139,34 @@ class TiempoRealTests(APITestCase):
             return conectado
 
         self.assertFalse(async_to_sync(prueba)())
+
+
+class EntradaDirectaTests(APITestCase):
+    def setUp(self):
+        from tarjetas.models import PerfilUsuario
+        self.user = User.objects.create_user('registro', password='clave-segura-123')
+        self.roll = Roll.objects.get(codigo='REGISTRO_FILIACION')
+        PerfilUsuario.objects.create(usuario=self.user, roll=self.roll)
+        self.client.force_authenticate(self.user)
+
+    def test_me_devuelve_funcion_y_evento_activo(self):
+        Evento.objects.create(nombre='Viejo', latitud=40.4, longitud=-3.7, codigo='V1')
+        nuevo = Evento.objects.create(nombre='Nuevo', latitud=40.4, longitud=-3.7, codigo='N1')
+        r = self.client.get('/api/me/')
+        self.assertEqual(r.data['rol']['codigo'], 'REGISTRO_FILIACION')
+        self.assertEqual(r.data['evento'], {'id': nuevo.id, 'nombre': 'Nuevo'})
+
+    def test_solo_un_evento_activo(self):
+        a = Evento.objects.create(nombre='A', latitud=40.4, longitud=-3.7, codigo='A')
+        b = Evento.objects.create(nombre='B', latitud=40.4, longitud=-3.7, codigo='B')
+        a.refresh_from_db()
+        self.assertFalse(a.activo)
+        self.assertTrue(b.activo)
+        b.activo = False
+        b.save()
+        self.assertIsNone(self.client.get('/api/me/').data['evento'])
+
+    def test_usuario_sin_funcion(self):
+        otro = User.objects.create_user('sinfuncion', password='clave-segura-123')
+        self.client.force_authenticate(otro)
+        self.assertIsNone(self.client.get('/api/me/').data['rol'])

@@ -6,8 +6,11 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from tarjetas.models import Destino, Evento, Patologia, Psa
+from tarjetas.models import Destino, Evento, Patologia, PerfilUsuario, Psa, Roll
 
+# Usuarios de la demo con su funcion (misma clave que el usuario principal)
+USUARIOS_FUNCION = [('triage', 'MANDO_TRIAGE'), ('asistencial', 'MANDO_ASISTENCIAL'),
+                    ('registro', 'REGISTRO_FILIACION'), ('evacuacion', 'RESPONSABLE_EVACUACION')]
 HOSPITALES = ['H. 12 de Octubre', 'H. Gregorio Maranon', 'H. La Paz', 'H. Clinico San Carlos', 'H. Ramon y Cajal']
 PATOLOGIAS = ['Politraumatismo', 'TCE', 'Trauma toracico', 'Trauma abdominal', 'Quemado', 'Fractura de miembro',
               'Crisis de ansiedad', 'Inhalacion de humo']
@@ -24,6 +27,12 @@ class Command(BaseCommand):
         if not User.objects.filter(username=o['usuario']).exists():
             User.objects.create_superuser(o['usuario'], password=o['clave'])
             self.stdout.write(f"Usuario {o['usuario']} / {o['clave']}")
+        self._funcion(User.objects.get(username=o['usuario']), 'JEFE_DISPOSITIVO')
+        for nombre, codigo in USUARIOS_FUNCION:
+            if not User.objects.filter(username=nombre).exists():
+                User.objects.create_user(nombre, password=o['clave'])
+                self.stdout.write(f"Usuario {nombre} / {o['clave']} ({codigo})")
+            self._funcion(User.objects.get(username=nombre), codigo)
         evento, creado = Evento.objects.get_or_create(
             codigo='SIM-ATO',
             defaults=dict(nombre='Simulacro Atocha', lugar='Estacion de Atocha, Madrid', latitud=40.4065,
@@ -36,4 +45,15 @@ class Command(BaseCommand):
             Destino.objects.get_or_create(lugar=h)
         for p in PATOLOGIAS:
             Patologia.objects.get_or_create(tipo=p)
+        if not Evento.objects.filter(activo=True).exists():
+            evento.activo = True
+            evento.save()
         self.stdout.write(self.style.SUCCESS('Datos de demo listos'))
+
+    def _funcion(self, usuario, codigo):
+        """Asigna la funcion al usuario si aun no tiene ninguna."""
+        roll = Roll.objects.filter(codigo=codigo).first()
+        perfil, _ = PerfilUsuario.objects.get_or_create(usuario=usuario)
+        if roll and perfil.roll_id is None:
+            perfil.roll = roll
+            perfil.save()

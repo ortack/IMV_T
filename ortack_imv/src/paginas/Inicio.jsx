@@ -1,50 +1,50 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { api } from '../api'
 import { useSesion } from '../sesion'
 import { colorDe, TRIAJE } from '../tarjeta/constantes'
+import { datosSesion, entradaPendiente, marcarEntrada, rutaInicial } from '../tarjeta/entrada'
 
 export default function Inicio() {
   const { sesion, actualizar } = useSesion()
-  const [eventos, setEventos] = useState([])
-  const [roles, setRoles] = useState([])
   const [resumen, setResumen] = useState(null)
+  const [comprobado, setComprobado] = useState(false)
   const [error, setError] = useState('')
 
+  // El evento activo y la funcion los decide el servidor: se refrescan al entrar
   useEffect(() => {
-    Promise.all([api('eventos/'), api('roles/')])
-      .then(([e, r]) => { setEventos(e); setRoles(r.filter((x) => x.codigo)) })
+    api('me/')
+      .then((me) => {
+        const d = datosSesion(me)
+        if (d.evento?.id !== sesion.evento?.id || d.rol?.id !== sesion.rol?.id) actualizar(d)
+      })
       .catch((e) => setError(e.message))
+      .finally(() => setComprobado(true))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     if (sesion?.evento) api(`eventos/${sesion.evento.id}/resumen/`).then(setResumen).catch(() => {})
   }, [sesion?.evento])
 
+  if (!comprobado && !(sesion.evento && sesion.rol)) return <div className="tarjeta-form"><p>Cargando…</p></div>
+
   if (!sesion.evento || !sesion.rol) {
     return (
       <div className="tarjeta-form">
-        <h2>Evento</h2>
         {error && <p className="error">{error}</p>}
-        <div className="lista">
-          {eventos.filter((e) => e.activo).map((e) => (
-            <button key={e.id} className={`opcion ${sesion.evento?.id === e.id ? 'activa' : ''}`}
-              onClick={() => actualizar({ evento: { id: e.id, nombre: e.nombre } })}>
-              {e.nombre} <small>{e.lugar || ''}</small>
-            </button>
-          ))}
-        </div>
-        <h2>Mi función</h2>
-        <div className="lista">
-          {roles.map((r) => (
-            <button key={r.id} className={`opcion ${sesion.rol?.id === r.id ? 'activa' : ''}`}
-              disabled={!sesion.evento} onClick={() => actualizar({ rol: r })}>
-              {r.nombre}
-            </button>
-          ))}
-        </div>
+        {!sesion.evento && <p className="aviso">No hay ningún evento activo. El administrador debe activar uno.</p>}
+        {!sesion.rol && <p className="aviso">Tu usuario no tiene ninguna función asignada. Pide al administrador que te la asigne.</p>}
+        <button className="secundario" onClick={() => window.location.reload()}>Volver a comprobar</button>
       </div>
     )
+  }
+
+  // Al abrir la app, cada funcion entra directamente en su pantalla
+  if (entradaPendiente()) {
+    marcarEntrada()
+    const ruta = rutaInicial(sesion.rol)
+    if (ruta !== '/') return <Navigate to={ruta} replace />
   }
 
   return (
@@ -65,7 +65,6 @@ export default function Inicio() {
           })}
         </div>
       )}
-      <button className="enlace" onClick={() => actualizar({ evento: null, rol: null })}>Cambiar evento o función</button>
     </div>
   )
 }

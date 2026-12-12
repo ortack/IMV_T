@@ -11,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from IMV_T.config import DJANGO_LOGGER
-from tarjetas.models import Evento, Destino, Patologia, Psa, Roll, Tarjeta, Historial
+from tarjetas.models import Evento, Destino, Patologia, PerfilUsuario, Psa, Roll, Tarjeta, Historial
 
 from .realtime import notificar_tarjeta
 from .serializers import (
@@ -24,7 +24,7 @@ logger = logging.getLogger(DJANGO_LOGGER)
 
 RUTAS = [
     ('POST', '/api/login/', 'Usuario y contrasena -> token'),
-    ('GET', '/api/me/', 'Usuario conectado'),
+    ('GET', '/api/me/', 'Usuario conectado, su funcion y el evento activo'),
     ('GET', '/api/eventos/', 'Eventos'),
     ('GET', '/api/eventos/<id>/', 'Un evento'),
     ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1)'),
@@ -106,8 +106,13 @@ def getRoutes(request):
 
 @api_view(['GET'])
 def me(request):
+    """Usuario conectado, su funcion asignada y el evento activo (la app entra directamente en el)."""
+    perfil = PerfilUsuario.objects.filter(usuario=request.user).select_related('roll').first()
+    evento = Evento.activo_actual()
     return Response({'id': request.user.id, 'username': request.user.username,
-                     'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff})
+                     'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff,
+                     'rol': RollSerializer(perfil.roll).data if perfil and perfil.roll else None,
+                     'evento': {'id': evento.id, 'nombre': evento.nombre} if evento else None})
 
 
 @api_view(['GET'])
