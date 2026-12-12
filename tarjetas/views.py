@@ -27,7 +27,7 @@ def roll_1(request):
             tarjeta = form.save(commit=False) 
             tarjeta.evento = evento
             tarjeta.triaje = tarjeta.triaje_ini
-            tarjeta.estado_traslado = "PENDIENTE"
+            tarjeta.estado_traslado = "TRIADO"
             tarjeta.save()
             form = Roll1Form()
     else:
@@ -91,7 +91,7 @@ def tarjeta_psa_out(request, tarjeta_id):
         form = TarjetaPsaOutForm(request.POST.copy(), instance=post)
         if form.is_valid():
             post = form.save()
-            post.estado_traslado = 'SALIDA_PSA'
+            post.estado_traslado = 'EVACUADO'
             post.save()
             return redirect('roll_3', )
     else:
@@ -127,8 +127,8 @@ def tarjetas_list(request):
 
 @login_required(login_url='login')
 def tarjetas_list_pendientes(request):
-    tarjetas = Tarjeta.objects.filter(evento=request.session['evento_id']).exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ]).order_by('-id')
-    tarjetas_count = Tarjeta.objects.filter(evento=request.session['evento_id']).exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ]).count()
+    tarjetas = Tarjeta.objects.filter(evento=request.session['evento_id']).exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES).order_by('-id')
+    tarjetas_count = Tarjeta.objects.filter(evento=request.session['evento_id']).exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES).count()
     return render(request, 'tarjetas/tarjetas_list.html', {'tarjetas': tarjetas,'tarjetas_count': tarjetas_count})   
 
 def estado_traslado(request, tarjeta_id):

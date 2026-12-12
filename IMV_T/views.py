@@ -62,13 +62,13 @@ def index(request):
     lat = str(latitud).replace(',', '.')
     lon = str(longitud).replace(',', '.')
     tarjetas_count = Tarjeta.objects.filter(evento=request.session['evento_id']).count()
-    tarjetas_red = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='ROJO').exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ])
-    tarjetas_verde = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='VERDE').exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ])
-    tarjetas_amarillo = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='AMARILLO').exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ])
-    tarjetas_morado = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='MORADO').exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ])
-    tarjetas_negro= Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='NEGRO').exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ])
-    pendiente_hospi  = Tarjeta.objects.filter(evento_id=evento_id , estado_traslado__in=['PENDIENTE', 'SOLICITADO']).count
-    pendiente_traslado = Tarjeta.objects.filter(evento_id=evento_id).exclude(estado_traslado__in=['REALIZADO', 'ALTA LUGAR', 'SALIDA_PSA' ]).count
+    tarjetas_red = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='ROJO').exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    tarjetas_verde = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='VERDE').exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    tarjetas_amarillo = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='AMARILLO').exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    tarjetas_morado = Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='AZUL').exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    tarjetas_negro= Tarjeta.objects.filter(evento=request.session['evento_id'], triaje='NEGRO').exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    pendiente_hospi  = Tarjeta.objects.filter(evento_id=evento_id , estado_traslado__in=['TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION']).count
+    pendiente_traslado = Tarjeta.objects.filter(evento_id=evento_id).exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES).count
     psa_activo = Psa.objects.filter(activo=True )
  
     

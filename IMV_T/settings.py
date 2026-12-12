@@ -36,6 +36,7 @@ if hasattr(config, 'LOGGING'):
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',  # runserver con ASGI (WebSockets)
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -46,6 +47,7 @@ INSTALLED_APPS = [
     'api',
     'rest_framework',
     'rest_framework.authtoken',
+    'channels',
     
 ]
 
@@ -79,7 +81,28 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'IMV_T.wsgi.application'
+
+WSGI_APPLICATION = config.WSGI_APPLICATION
+ASGI_APPLICATION = config.ASGI_APPLICATION
+
+CSRF_TRUSTED_ORIGINS = config.CSRF_TRUSTED_ORIGINS
+CORS_ORIGIN_WHITELIST = config.CORS_ORIGIN_WHITELIST
+
+# Frontend React (ortack_imv). En desarrollo corre en el puerto 3000.
+CORS_ALLOWED_ORIGINS = list(getattr(config, 'CORS_ALLOWED_ORIGINS', CORS_ORIGIN_WHITELIST))
+if DEBUG:
+    CORS_ALLOWED_ORIGINS += ['http://localhost:3000', 'http://127.0.0.1:3000']
+try:
+    import corsheaders  # noqa: F401  pip install django-cors-headers
+    INSTALLED_APPS.append('corsheaders')
+    MIDDLEWARE.insert(0, 'corsheaders.middleware.CorsMiddleware')
+except ImportError:
+    pass
+
+# Django Channels: Redis si config.py lo define, memoria en desarrollo
+CHANNEL_LAYERS = getattr(config, 'CHANNEL_LAYERS', {
+    'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'},
+})
 
 
 # Database
@@ -145,10 +168,10 @@ LOCALE_PATHS = [str(BASE_DIR / 'locale')]
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_DIRS = [os.path.join(BASE_DIR, "static"),
-]
+STATIC_URL = "/static/"
+STATIC_ROOT = str(BASE_DIR / "static")
+#STATICFILES_DIRS = [ BASE_DIR.joinpath('static'), ]
+
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

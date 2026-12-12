@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 #from mirage import fields
@@ -6,6 +7,13 @@ from django.utils.timezone import now
 from .cambiar_nombre import cambiar_nombre_imagen
 
 class Evento(models.Model):
+    # Niveles de activacion del procedimiento IMV del SUMMA 112 (Anexo 3)
+    NIVEL = (
+        (0, 'Nivel 0 (hasta 10 victimas)'),
+        (1, 'Nivel 1 (10 - 100 victimas)'),
+        (2, 'Nivel 2 (100 - 500 victimas, multiples focos o NBQ)'),
+        (3, 'Nivel 3 (mas de 500 victimas)'),
+    )
     nombre = models.CharField(max_length=100, blank=False, null=False)
     descripcion = models.CharField(max_length=200, blank=True, null=True)
     fecha = models.DateField(blank=True, null=True)
@@ -13,6 +21,10 @@ class Evento(models.Model):
     latitud = models.FloatField(blank=False, null=False)
     longitud = models.FloatField(blank=False, null=False)
     codigo = models.CharField(max_length=10, blank=False, null=False)
+    nivel = models.PositiveSmallIntegerField(choices=NIVEL, default=1)
+    activo = models.BooleanField(default=True)
+    hora_declaracion = models.DateTimeField(blank=True, null=True)
+    hora_conclusion = models.DateTimeField(blank=True, null=True)
 
     def __str__(self):
         return self.nombre
@@ -44,69 +56,174 @@ class Destino(models.Model):
         return self.lugar
 
 class Tarjeta(models.Model):
+    # Categorias de la tarjeta de triaje (Tassica / SUMMA 112)
     TRIAJE = (
-        ('VERDE', 'VERDE'),
-        ('AMARILLO','AMARILLO'),
-        ('ROJO', 'ROJO'),
-        ('MORADO', 'MORADO'),
-        ('NEGRO', 'NEGRO'),
+        ('VERDE', 'VERDE - Prioridad III'),
+        ('AMARILLO', 'AMARILLO - Prioridad II'),
+        ('ROJO', 'ROJO - Prioridad I'),
+        ('AZUL', 'AZUL - Prioridad 0'),
+        ('NEGRO', 'NEGRO - Exitus'),
     )
-    ESTADO_TRASLADO = (
-        ('PENDIENTE', 'PENDIENTE'),
-        ('SOLICITADO', 'SOLICITADO'),
-        ('GESTIONADO', 'GESTIONADO'),
-        ('SALIDA_PSA', 'SALIDA_PSA'),
-        ('REALIZADO', 'REALIZADO'),
-        ('ALTA LUGAR', 'ALTA LUGAR'),
-    ) 
+    # Recorrido de la victima segun el procedimiento IMV
+    ESTADO = (
+        ('TRIADO', 'Triado (zona de concentracion de heridos)'),
+        ('EN_PSA', 'En el PSA'),
+        ('PENDIENTE_EVACUACION', 'Pendiente de evacuacion'),
+        ('EVACUADO', 'Evacuado (salida hacia hospital)'),
+        ('EN_HOSPITAL', 'Llegada al hospital'),
+        ('ALTA_IN_SITU', 'Alta in situ (resuelto en el lugar)'),
+        ('EXITUS', 'Exitus'),
+    )
+    ESTADOS_FINALES = ('EVACUADO', 'EN_HOSPITAL', 'ALTA_IN_SITU', 'EXITUS')
     SEXO = (
         ('HOMBRE', 'HOMBRE'),
         ('MUJER','MUJER'),
         ('NSNC', 'NS/NC'),
     )
-    
-    num_t = models.CharField(max_length=100, blank=False)
+    GRUPO_EDAD = (
+        ('BEBE', 'Bebe'),
+        ('NINO', 'Nino'),
+        ('ADULTO', 'Adulto'),
+        ('ANCIANO', 'Anciano'),
+    )
+    # Pasos del 1er triage START tal y como aparecen en la tarjeta
+    PASO_START = (
+        (1, '1. El paciente puede caminar'),
+        (2, '2. No respira tras abrir via aerea'),
+        (3, '3. Lesiones incompatibles con la supervivencia'),
+        (4, '4. Frecuencia respiratoria > 30 rpm (< 15 o > 45 en ninos)'),
+        (5, '5. Ausencia de pulso radial o relleno capilar > 2 s'),
+        (6, '6. No obedece ordenes simples (alteracion de consciencia)'),
+        (7, '7. Otra situacion con imposibilidad para caminar'),
+    )
+    # Actuaciones inmediatas (gestos salvadores) del 1er triage
+    ACTUACIONES = (
+        ('CONTROL_HEMORRAGIAS', 'Control de hemorragias externas'),
+        ('APERTURA_VIA_AEREA', 'Apertura de via aerea'),
+        ('INSUFLACIONES_NINO', 'Si nino: 5 insuflaciones y reevaluar'),
+        ('GUEDEL', 'Guedel si paciente inconsciente'),
+        ('ANALGESIA', 'Valorar analgesia compasiva'),
+    )
+    PRIORIDAD_TRATAMIENTO = (
+        ('P1', 'P1'),
+        ('P2', 'P2'),
+        ('P3', 'P3'),
+    )
+    PRIORIDAD_EVACUACION = (
+        ('T1', 'T1 - Traslado inmediato'),
+        ('T2', 'T2 - Diferido'),
+        ('T3', 'T3 - Demorable'),
+        ('EXPECTANTE', 'Expectante'),
+    )
+    TIPO_RECURSO = (
+        ('SVA', 'Soporte vital avanzado (UVI / VIR)'),
+        ('SVB', 'Soporte vital basico'),
+        ('HELICOPTERO', 'Helicoptero sanitario'),
+        ('OTRO', 'Otro medio'),
+    )
+
+    num_t = models.CharField('Numero de tarjeta', max_length=100, blank=False)
+    evento = models.ForeignKey(Evento, models.DO_NOTHING, db_column='evento', blank=True, null=True)
+
+    # Datos de la victima
     edad = models.IntegerField(blank=True, null=True)
+    grupo_edad = models.CharField(max_length=10, choices=GRUPO_EDAD, blank=True)
+    gestante = models.BooleanField(default=False)
     sexo = models.CharField(max_length=32,choices=SEXO)
     #filiacion = fields.EncryptedCharField(max_length=200, blank=True)
     filiacion = models.CharField(max_length=200, blank=True)
-    patologia = models.ForeignKey(Patologia, models.DO_NOTHING, db_column='patologia', blank=True, null=True)
-    diagnostico = models.CharField(max_length=500, blank=True)
-    tratamiento = models.CharField(max_length=500, blank=True)
-    traslada_a = models.ForeignKey(Destino, models.DO_NOTHING, db_column='destino', blank=True, null=True)
-    traslada_por = models.CharField(max_length=50, blank=True)
+    telefono_familia = models.CharField(max_length=30, blank=True)
+
+    # 1er triage (START)
     triaje_ini = models.CharField(max_length=10,choices=TRIAJE)
-    triaje = models.CharField(max_length=10,choices=TRIAJE)
-    estado_traslado = models.CharField(max_length=32,choices=ESTADO_TRASLADO)
+    paso_start = models.PositiveSmallIntegerField(choices=PASO_START, blank=True, null=True)
+    actuaciones = models.JSONField(default=list, blank=True)
     latitud = models.FloatField(blank=True, null=True)
     longitud = models.FloatField(blank=True, null=True)
-    evento = models.ForeignKey(Evento, models.DO_NOTHING, db_column='evento', blank=True, null=True)
+
+    # Triaje actual (cambia con cada re-triaje)
+    triaje = models.CharField(max_length=10,choices=TRIAJE)
+    estado_traslado = models.CharField(max_length=32, choices=ESTADO, default='TRIADO')
+
+    # PSA y 2o triage
+    psa = models.ForeignKey(Psa, models.DO_NOTHING, db_column='psa', blank=True, null=True)
+    pos_psa = models.CharField(max_length=100, blank=True)
+    patologia = models.ForeignKey(Patologia, models.DO_NOTHING, db_column='patologia', blank=True, null=True)
+    prioridad_tratamiento = models.CharField(max_length=2, choices=PRIORIDAD_TRATAMIENTO, blank=True)
+    prioridad_evacuacion = models.CharField(max_length=10, choices=PRIORIDAD_EVACUACION, blank=True)
+    fr = models.PositiveSmallIntegerField('Frecuencia respiratoria', blank=True, null=True)
+    spo2 = models.PositiveSmallIntegerField('SpO2', blank=True, null=True)
+    fc = models.PositiveSmallIntegerField('Frecuencia cardiaca', blank=True, null=True)
+    tas = models.PositiveSmallIntegerField('TA sistolica', blank=True, null=True)
+    tad = models.PositiveSmallIntegerField('TA diastolica', blank=True, null=True)
+    gcs_o = models.PositiveSmallIntegerField('Glasgow ocular', blank=True, null=True)
+    gcs_v = models.PositiveSmallIntegerField('Glasgow verbal', blank=True, null=True)
+    gcs_m = models.PositiveSmallIntegerField('Glasgow motor', blank=True, null=True)
+    diagnostico = models.CharField(max_length=500, blank=True)
+    tratamiento = models.CharField(max_length=500, blank=True)
+    advertencias = models.CharField(max_length=500, blank=True)
+
+    # Evacuacion
+    traslada_a = models.ForeignKey(Destino, models.DO_NOTHING, db_column='destino', blank=True, null=True)
+    traslada_por = models.CharField('Indicativo del recurso', max_length=50, blank=True)
+    tipo_recurso = models.CharField(max_length=12, choices=TIPO_RECURSO, blank=True)
+
+    # Tiempos
     hora_ini = models.DateTimeField(auto_now_add=True)
     psa_in = models.DateTimeField(blank=True, null=True)
     psa_out = models.DateTimeField(blank=True, null=True)
     dest_in = models.DateTimeField(blank=True, null=True)
     hora_fin = models.DateTimeField(blank=True, null=True)
-    pos_psa = models.CharField(max_length=100, blank=True)
-    psa = models.ForeignKey(Psa, models.DO_NOTHING, db_column='psa', blank=True, null=True)
+
     imagen_file_front = models.FileField(upload_to=cambiar_nombre_imagen,blank=True, null=True)
     imagen_file_back = models.FileField(upload_to=cambiar_nombre_imagen,blank=True, null=True)
-    
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['evento', 'num_t'], name='tarjeta_unica_por_evento'),
+        ]
+
+    @property
+    def gcs(self):
+        if None in (self.gcs_o, self.gcs_v, self.gcs_m):
+            return None
+        return self.gcs_o + self.gcs_v + self.gcs_m
+
     def __str__(self):
         return self.num_t
     
 class Roll(models.Model):
+    # Roles de las tarjetas de funcion del procedimiento IMV
+    codigo = models.CharField(max_length=30, blank=True)
     nombre = models.CharField(max_length=100, blank=False)
     
     def __str__(self):
         return self.nombre
     
 class Historial(models.Model):
+    ACCION = (
+        ('ALTA', 'Alta de tarjeta (1er triage)'),
+        ('RETRIAJE', 'Re-triaje'),
+        ('PSA_IN', 'Entrada en PSA'),
+        ('SEGUNDO_TRIAJE', '2o triage'),
+        ('PSA_OUT', 'Salida del PSA / evacuacion'),
+        ('LLEGADA_HOSPITAL', 'Llegada al hospital'),
+        ('ALTA_IN_SITU', 'Alta in situ'),
+        ('EXITUS', 'Exitus'),
+        ('EDICION', 'Edicion de datos'),
+    )
     latitud = models.FloatField(blank=True, null=True)
     longitud = models.FloatField(blank=True, null=True)
     hora = models.DateTimeField(auto_now_add=True)
     observaciones = models.CharField(max_length=150, blank=True)
-    roll = models.ForeignKey(Roll, models.DO_NOTHING, db_column='roll', blank=False, null=False)
+    accion = models.CharField(max_length=20, choices=ACCION, blank=True)
+    datos = models.JSONField(default=dict, blank=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, blank=True, null=True)
+    roll = models.ForeignKey(Roll, models.DO_NOTHING, db_column='roll', blank=True, null=True)
     tarjeta = models.ForeignKey(Tarjeta, models.DO_NOTHING, db_column='tarjeta', blank=False, null=False)
 
+    class Meta:
+        ordering = ['hora']
+
     def __str__(self):
-        return self.equipo.nombre, self.hora_fin
+        return f'{self.tarjeta.num_t} {self.accion} {self.hora:%H:%M:%S}'

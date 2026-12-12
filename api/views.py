@@ -1,226 +1,300 @@
-from django.shortcuts import render
-from api.serializers import TarjetasSerializer, EventosSerializer, DestinosSerializer, PsasSerializer, PatologiasSerializer
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
-from rest_framework.authentication import SessionAuthentication, BasicAuthentication, TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
-from tarjetas.models import *
-from tarjetas.forms import *
-from django.utils import timezone
-from django.conf import settings
-from rest_framework import status
-from IMV_T.config import DJANGO_LOGGER
-import json
 import logging
-logger = logging.getLogger(DJANGO_LOGGER)
+
 from django.db import transaction
-from channels.layers import get_channel_layer
-from asgiref.sync import async_to_sync
-from datetime import datetime,timedelta
-from django.utils.timezone import now
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from IMV_T.config import DJANGO_LOGGER
+from tarjetas.models import Evento, Destino, Patologia, Psa, Roll, Tarjeta, Historial
+
+from .realtime import notificar_tarjeta
+from .serializers import (
+    AltaTarjetaSerializer, DestinosSerializer, EvacuacionSerializer, EventosSerializer, HistorialSerializer,
+    PatologiasSerializer, PsaInSerializer, PsasSerializer, RetriajeSerializer, RollSerializer,
+    SegundoTriajeSerializer, TarjetasSerializer,
+)
+
+logger = logging.getLogger(DJANGO_LOGGER)
+
+RUTAS = [
+    ('POST', '/api/login/', 'Usuario y contrasena -> token'),
+    ('GET', '/api/me/', 'Usuario conectado'),
+    ('GET', '/api/eventos/', 'Eventos'),
+    ('GET', '/api/eventos/<id>/', 'Un evento'),
+    ('GET', '/api/eventos/<id>/tarjetas/', 'Tarjetas del evento (?estado=, ?triaje=, ?activas=1)'),
+    ('GET', '/api/eventos/<id>/psas/', 'PSA del evento'),
+    ('GET', '/api/eventos/<id>/resumen/', 'Contadores por color y por estado'),
+    ('GET', '/api/destinos/', 'Hospitales de destino activos'),
+    ('GET', '/api/patologias/', 'Patologias'),
+    ('GET', '/api/roles/', 'Roles de las tarjetas de funcion'),
+    ('POST', '/api/tarjetas/', '1er triage: alta de tarjeta'),
+    ('GET', '/api/tarjetas/buscar/?evento=&num_t=', 'Buscar por numero (codigo de barras)'),
+    ('GET/PATCH', '/api/tarjetas/<id>/', 'Ver o corregir datos de una tarjeta'),
+    ('POST', '/api/tarjetas/<id>/retriaje/', 'Cambiar el color'),
+    ('POST', '/api/tarjetas/<id>/psa-in/', 'Entrada en PSA (registro y filiacion)'),
+    ('POST', '/api/tarjetas/<id>/segundo-triaje/', '2o triage en PSA'),
+    ('POST', '/api/tarjetas/<id>/evacuacion/', 'Salida hacia hospital'),
+    ('POST', '/api/tarjetas/<id>/llegada-hospital/', 'Llegada al hospital'),
+    ('POST', '/api/tarjetas/<id>/alta-in-situ/', 'Alta en el lugar'),
+    ('POST', '/api/tarjetas/<id>/exitus/', 'Exitus'),
+    ('GET', '/api/tarjetas/<id>/historial/', 'Historial de cambios'),
+    ('WS', '/ws/eventos/<id>/?token=', 'Cambios de tarjetas en tiempo real'),
+]
+
+# Desde que estados se permite cada accion
+TRANSICIONES = {
+    'PSA_IN': ('TRIADO',),
+    'SEGUNDO_TRIAJE': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'PSA_OUT': ('EN_PSA', 'PENDIENTE_EVACUACION'),
+    'LLEGADA_HOSPITAL': ('EVACUADO',),
+    'ALTA_IN_SITU': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
+    'EXITUS': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
+    'RETRIAJE': ('TRIADO', 'EN_PSA', 'PENDIENTE_EVACUACION'),
+}
+
+
+class Login(ObtainAuthToken):
+    def post(self, request, *args, **kwargs):
+        respuesta = super().post(request, *args, **kwargs)
+        respuesta.data['username'] = request.data.get('username')
+        return respuesta
+
+
+def _registrar(request, tarjeta, accion, datos=None, observaciones=''):
+    roll_id = request.data.get('roll') if hasattr(request, 'data') else None
+    Historial.objects.create(
+        tarjeta=tarjeta,
+        accion=accion,
+        datos=datos or {},
+        observaciones=observaciones or '',
+        usuario=request.user if request.user.is_authenticated else None,
+        roll=Roll.objects.filter(id=roll_id).first() if roll_id else None,
+        latitud=request.data.get('latitud') if hasattr(request, 'data') else None,
+        longitud=request.data.get('longitud') if hasattr(request, 'data') else None,
+    )
+
+
+def _respuesta_tarjeta(tarjeta, codigo=status.HTTP_200_OK):
+    data = TarjetasSerializer(tarjeta).data
+    transaction.on_commit(lambda: notificar_tarjeta(data))
+    return Response(data, status=codigo)
+
+
+def _comprobar_estado(tarjeta, accion):
+    permitidos = TRANSICIONES[accion]
+    if tarjeta.estado_traslado not in permitidos:
+        return Response(
+            {'detail': f'No se puede hacer {accion} con la tarjeta en estado {tarjeta.estado_traslado}.'},
+            status=status.HTTP_409_CONFLICT)
+    return None
+
+
+def _datos_validos(serializer):
+    return {k: (v.pk if hasattr(v, 'pk') else v) for k, v in serializer.validated_data.items()}
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
 def getRoutes(request):
-    routtes = [
+    return Response([{'method': m, 'endpoint': e, 'description': d} for m, e, d in RUTAS])
 
-        {
-            'Endpoint': '/api/eventos/',
-            'method': 'GET',
-            'body': None,
-            'description': 'Retorna todos los eventos'
-        },
-        {
-            'Endpoint': '/api/destinos/',
-            'method': 'GET',
-            'body': None,
-            'description': 'Retorna todos los destinos activos'
-        },
-        {
-            'Endpoint': '/api/patologias/',
-            'method': 'GET',
-            'body': None,
-            'description': 'Retorna todos las patologias'
-        },
-        {
-            'Endpoint': '/api/tarjetas/<int:evento_id>/',
-            'method': 'GET',
-            'body': None,
-            'description': 'Retorna todas las tarjetas de un evento por id'
-        },
-        {
-            'Endpoint': '/api/psas/<int:evento_id>/',
-            'method': 'GET',
-            'body': None,
-            'description': 'Retorna todos los Psas de un evento por id'
-        },
-        {
-            'Endpoint': '/api/tarjeta/create/',
-            'method': 'POST',
-            'body': {'message'},
-            'description': 'Crea una Tarjeta'
-        },
-        {
-            'Endpoint': '/api/tarjeta/psa_in/',
-            'method': 'POST',
-            'body': {'message'},
-            'description': 'Entrada al psa de una Tarjeta'
-        },
-        {
-            'Endpoint': '/api/tarjeta/psa_out/',
-            'method': 'POST',
-            'body': {'message'},
-            'description': 'Salida psa de una Tarjeta'
-        },
-        
-    ]
-    return Response(routtes)
-    
+
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+def me(request):
+    return Response({'id': request.user.id, 'username': request.user.username,
+                     'nombre': request.user.get_full_name(), 'is_staff': request.user.is_staff})
+
+
+@api_view(['GET'])
 def getEventos(request):
-    eventos = Evento.objects.all()
-    serializer = EventosSerializer(eventos, many=True)
-    return Response(serializer.data)
+    eventos = Evento.objects.all().order_by('-activo', '-id')
+    return Response(EventosSerializer(eventos, many=True).data)
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+def getEvento(request, evento_id):
+    return Response(EventosSerializer(get_object_or_404(Evento, id=evento_id)).data)
+
+
+@api_view(['GET'])
 def getDestinos(request):
-    destinos = Destino.objects.filter(activo = True)
-    serializer = DestinosSerializer(destinos, many=True)
-    return Response(serializer.data)
+    return Response(DestinosSerializer(Destino.objects.filter(activo=True), many=True).data)
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
 def getPatologias(request):
-    patologias = Patologia.objects.all()
-    serializer = PatologiasSerializer(patologias, many=True)
-    return Response(serializer.data)
+    return Response(PatologiasSerializer(Patologia.objects.all(), many=True).data)
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+def getRoles(request):
+    return Response(RollSerializer(Roll.objects.all(), many=True).data)
+
+
+@api_view(['GET'])
 def getTarjetas(request, evento_id):
-    tarjetas = Tarjeta.objects.filter(evento = evento_id)
-    serializer = TarjetasSerializer(tarjetas, many=True)
-    return Response(serializer.data)
+    tarjetas = Tarjeta.objects.filter(evento=evento_id).select_related('psa', 'patologia', 'traslada_a').order_by('-id')
+    if request.GET.get('estado'):
+        tarjetas = tarjetas.filter(estado_traslado__in=request.GET['estado'].split(','))
+    if request.GET.get('triaje'):
+        tarjetas = tarjetas.filter(triaje__in=request.GET['triaje'].split(','))
+    if request.GET.get('activas') == '1':
+        tarjetas = tarjetas.exclude(estado_traslado__in=Tarjeta.ESTADOS_FINALES)
+    return Response(TarjetasSerializer(tarjetas, many=True).data)
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
 def getPsas(request, evento_id):
-    psas = Psa.objects.filter(evento = evento_id)
-    serializer = PsasSerializer(psas, many=True)
-    return Response(serializer.data)
+    return Response(PsasSerializer(Psa.objects.filter(evento=evento_id), many=True).data)
+
+
+@api_view(['GET'])
+def getResumen(request, evento_id):
+    tarjetas = Tarjeta.objects.filter(evento=evento_id)
+    por_triaje = {c: 0 for c, _ in Tarjeta.TRIAJE}
+    por_triaje.update({f['triaje']: f['n'] for f in tarjetas.values('triaje').annotate(n=Count('id'))})
+    por_estado = {c: 0 for c, _ in Tarjeta.ESTADO}
+    por_estado.update({f['estado_traslado']: f['n'] for f in tarjetas.values('estado_traslado').annotate(n=Count('id'))})
+    return Response({'total': tarjetas.count(), 'por_triaje': por_triaje, 'por_estado': por_estado})
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
 @transaction.atomic
 def createTarjeta(request):
-    data = request.data
-    evento_nombre = data[0]['evento']
-    hora_tarjeta_ini = datetime.now()
-    #print(form_tarjeta)
-    try:
-        tarjeta = Tarjeta()
-        evento = Evento.objects.get(nombre = evento_nombre)
-        tarjeta.evento = evento
-        tarjeta.hora_ini = hora_tarjeta_ini
-        tarjeta.triaje_ini = data[0]["triaje_ini"]
-        tarjeta.triaje = data[0]["triaje_ini"]
-        tarjeta.num_t = data[0]["num_t"]
-        tarjeta.edad = data[0]["edad"]
-        tarjeta.sexo = data[0]["sexo"]
-        tarjeta.latitud = data[0]["latitud"]
-        tarjeta.longitud = data[0]["longitud"]
-        tarjeta.estado_traslado = 'PENDIENTE'
-        tarjeta.save()  # Guardar el objeto en la base de datos
-        # para actualizar los datos en tiempo real
-        # channel_layer = get_channel_layer()
-        # async_to_sync(channel_layer.group_send)(
-        #     'actualizacion_grupo',  # Nombre del grupo definido en el WebSocket Consumer
-        #     {
-        #         'type': 'updated_data',  # Método para manejar la actualización
-        #     }
-        # )
-        tarjeta = Tarjeta.objects.filter(id = tarjeta.id)
-        serializer = TarjetasSerializer(tarjeta, many=True)
-        return Response(serializer.data)
-        #return Response("ok")
-    except Exception as e:
-        logger.error(e)
-        return Response("error: " + str(e))
-    
+    serializer = AltaTarjetaSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    _registrar(request, tarjeta, 'ALTA', _datos_validos(serializer))
+    if tarjeta.estado_traslado == 'EXITUS':
+        _registrar(request, tarjeta, 'EXITUS')
+    return _respuesta_tarjeta(tarjeta, status.HTTP_201_CREATED)
+
+
+@api_view(['GET'])
+def buscarTarjeta(request):
+    tarjeta = get_object_or_404(Tarjeta, evento=request.GET.get('evento'), num_t=request.GET.get('num_t', '').strip())
+    return Response(TarjetasSerializer(tarjeta).data)
+
+
+@api_view(['GET', 'PATCH'])
+@transaction.atomic
+def tarjeta(request, tarjeta_id):
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update() if request.method == 'PATCH' else Tarjeta, id=tarjeta_id)
+    if request.method == 'GET':
+        return Response(TarjetasSerializer(tarjeta).data)
+    serializer = TarjetasSerializer(tarjeta, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    _registrar(request, tarjeta, 'EDICION', _datos_validos(serializer))
+    return _respuesta_tarjeta(tarjeta)
+
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
 @transaction.atomic
-def psaIn(request):
-    data = request.data
-    id_tarjeta = int(data[0]['id_tarjeta'])
-    psa_in_date = datetime.now().replace(tzinfo=timezone.utc)
-    try:
-        tarjeta = Tarjeta.objects.get(id = id_tarjeta)
-        tarjeta.psa_in = psa_in_date
-        print(psa_in_date,tarjeta.psa_in)
-        tarjeta.triaje = data[0]["triaje"]
-        tarjeta.edad = data[0]["edad"]
-        tarjeta.sexo = data[0]["sexo"]
-        tarjeta.latitud = data[0]["latitud"]
-        tarjeta.longitud = data[0]["longitud"]
-        tarjeta.psa = Psa.objects.get(nombre = data[0]["psa_nombre"])
-        tarjeta.pos_psa = data[0]["pos_psa"]
-        tarjeta.patologia = Patologia.objects.get(tipo = data[0]["patologia"])
-        tarjeta.save()  # Guardar el objeto en la base de datos
-        # para actualizar los datos en tiempo real
-        # channel_layer = get_channel_layer()
-        # async_to_sync(channel_layer.group_send)(
-        #     'actualizacion_grupo',  # Nombre del grupo definido en el WebSocket Consumer
-        #     {
-        #         'type': 'updated_data',  # Método para manejar la actualización
-        #     }
-        # )
-        tarjeta = Tarjeta.objects.filter(id = tarjeta.id)
-        serializer = TarjetasSerializer(tarjeta, many=True)
-        return Response(serializer.data)
-        #return Response("ok")
-    except Exception as e:
-        logger.error(e)
-        return Response("error: " + str(e))
-    
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@transaction.atomic
-def psaOut(request):
-    data = request.data
-    id_tarjeta = int(data[0]['id_tarjeta'])
-    psa_out_date = datetime.now().replace(tzinfo=timezone.utc)
-    #print(form_tarjeta)
-    try:
-        tarjeta = Tarjeta.objects.get(id = id_tarjeta)
-        tarjeta.psa_out = psa_out_date
-        tarjeta.triaje = data[0]["triaje"]
-        tarjeta.filiacion = data[0]["filiacion"]
-        tarjeta.diagnostico = data[0]["diagnostico"]
-        tarjeta.tratamiento = data[0]["tratamiento"]
-        tarjeta.traslada_a = Destino.objects.get(lugar = data[0]["traslada_a"])
-        tarjeta.traslada_por = data[0]["traslada_por"]
-        tarjeta.estado_traslado = 'SALIDA_PSA'
-        tarjeta.patologia = Patologia.objects.get(tipo = data[0]["patologia"])
-        tarjeta.save()  # Guardar el objeto en la base de datos
-        # para actualizar los datos en tiempo real
-        # channel_layer = get_channel_layer()
-        # async_to_sync(channel_layer.group_send)(
-        #     'actualizacion_grupo',  # Nombre del grupo definido en el WebSocket Consumer
-        #     {
-        #         'type': 'updated_data',  # Método para manejar la actualización
-        #     }
-        # )
-        tarjeta = Tarjeta.objects.filter(id = tarjeta.id)
-        serializer = TarjetasSerializer(tarjeta, many=True)
-        return Response(serializer.data)
-        #return Response("ok")
-    except Exception as e:
-        logger.error(e)
-        return Response("error: " + str(e))
+def retriaje(request, tarjeta_id):
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, 'RETRIAJE')
+    if error:
+        return error
+    serializer = RetriajeSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    anterior = tarjeta.triaje
+    tarjeta.triaje = serializer.validated_data['triaje']
+    if tarjeta.triaje == 'NEGRO':
+        tarjeta.estado_traslado = 'EXITUS'
+        tarjeta.hora_fin = timezone.now()
+    tarjeta.save()
+    _registrar(request, tarjeta, 'RETRIAJE', {'de': anterior, 'a': tarjeta.triaje},
+               serializer.validated_data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
 
+
+def _accion_con_serializer(request, tarjeta_id, accion, serializer_class, aplicar):
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, accion)
+    if error:
+        return error
+    serializer = serializer_class(tarjeta, data=request.data, partial=False)
+    serializer.is_valid(raise_exception=True)
+    tarjeta = serializer.save()
+    aplicar(tarjeta)
+    tarjeta.save()
+    _registrar(request, tarjeta, accion, _datos_validos(serializer), request.data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def psaIn(request, tarjeta_id):
+    def aplicar(t):
+        t.psa_in = timezone.now()
+        t.estado_traslado = 'EN_PSA'
+    return _accion_con_serializer(request, tarjeta_id, 'PSA_IN', PsaInSerializer, aplicar)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def segundoTriaje(request, tarjeta_id):
+    def aplicar(t):
+        if t.prioridad_evacuacion and t.prioridad_evacuacion != 'EXPECTANTE':
+            t.estado_traslado = 'PENDIENTE_EVACUACION'
+    return _accion_con_serializer(request, tarjeta_id, 'SEGUNDO_TRIAJE', SegundoTriajeSerializer, aplicar)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def evacuacion(request, tarjeta_id):
+    def aplicar(t):
+        t.psa_out = timezone.now()
+        t.estado_traslado = 'EVACUADO'
+    return _accion_con_serializer(request, tarjeta_id, 'PSA_OUT', EvacuacionSerializer, aplicar)
+
+
+def _accion_simple(request, tarjeta_id, accion, aplicar):
+    tarjeta = get_object_or_404(Tarjeta.objects.select_for_update(), id=tarjeta_id)
+    error = _comprobar_estado(tarjeta, accion)
+    if error:
+        return error
+    aplicar(tarjeta)
+    tarjeta.save()
+    _registrar(request, tarjeta, accion, observaciones=request.data.get('observaciones', ''))
+    return _respuesta_tarjeta(tarjeta)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def llegadaHospital(request, tarjeta_id):
+    def aplicar(t):
+        t.dest_in = t.hora_fin = timezone.now()
+        t.estado_traslado = 'EN_HOSPITAL'
+    return _accion_simple(request, tarjeta_id, 'LLEGADA_HOSPITAL', aplicar)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def altaInSitu(request, tarjeta_id):
+    def aplicar(t):
+        t.hora_fin = timezone.now()
+        t.estado_traslado = 'ALTA_IN_SITU'
+    return _accion_simple(request, tarjeta_id, 'ALTA_IN_SITU', aplicar)
+
+
+@api_view(['POST'])
+@transaction.atomic
+def exitus(request, tarjeta_id):
+    def aplicar(t):
+        t.hora_fin = timezone.now()
+        t.triaje = 'NEGRO'
+        t.estado_traslado = 'EXITUS'
+    return _accion_simple(request, tarjeta_id, 'EXITUS', aplicar)
+
+
+@api_view(['GET'])
+def historial(request, tarjeta_id):
+    tarjeta = get_object_or_404(Tarjeta, id=tarjeta_id)
+    return Response(HistorialSerializer(tarjeta.historial_set.select_related('usuario', 'roll'), many=True).data)
