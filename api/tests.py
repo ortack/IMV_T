@@ -170,3 +170,12 @@ class EntradaDirectaTests(APITestCase):
         otro = User.objects.create_user('sinfuncion', password='clave-segura-123')
         self.client.force_authenticate(otro)
         self.assertIsNone(self.client.get('/api/me/').data['rol'])
+
+    def test_historial_toma_la_funcion_del_usuario(self):
+        evento = Evento.objects.create(nombre='Sim', latitud=40.4, longitud=-3.7, codigo='S')
+        otro_roll = Roll.objects.get(codigo='MANDO_TRIAGE')
+        r = self.client.post('/api/tarjetas/', {
+            'evento': evento.id, 'num_t': 'TASSICA-2-0900', 'triaje_ini': 'VERDE', 'paso_start': 1,
+            'sexo': 'MUJER', 'grupo_edad': 'ADULTO', 'roll': otro_roll.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(Historial.objects.get(tarjeta=r.data['id']).roll, self.roll)

@@ -66,15 +66,22 @@ class Login(ObtainAuthToken):
         return respuesta
 
 
+def _funcion_de(usuario):
+    """Funcion asignada al usuario (no la que diga el cliente)."""
+    if not usuario.is_authenticated:
+        return None
+    perfil = PerfilUsuario.objects.filter(usuario=usuario).select_related('roll').first()
+    return perfil.roll if perfil else None
+
+
 def _registrar(request, tarjeta, accion, datos=None, observaciones=''):
-    roll_id = request.data.get('roll') if hasattr(request, 'data') else None
     Historial.objects.create(
         tarjeta=tarjeta,
         accion=accion,
         datos=datos or {},
         observaciones=observaciones or '',
         usuario=request.user if request.user.is_authenticated else None,
-        roll=Roll.objects.filter(id=roll_id).first() if roll_id else None,
+        roll=_funcion_de(request.user),
         latitud=request.data.get('latitud') if hasattr(request, 'data') else None,
         longitud=request.data.get('longitud') if hasattr(request, 'data') else None,
     )

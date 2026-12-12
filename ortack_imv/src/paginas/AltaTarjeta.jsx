@@ -36,7 +36,7 @@ export default function AltaTarjeta() {
     e.preventDefault()
     const f2 = faltan(f)
     if (f2.length) { setMensaje({ tipo: 'error', texto: `Falta: ${f2.join(', ')}` }); return }
-    const peticion = { ...aPeticion(f, sesion.evento.id), roll: sesion.rol?.id }
+    const peticion = aPeticion(f, sesion.evento.id)
     setEnviando(true)
     try {
       const t = await api('tarjetas/', { metodo: 'POST', datos: peticion })

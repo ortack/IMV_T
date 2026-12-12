@@ -38,7 +38,6 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
   const [d, setD] = useState(() => ({ triaje: tarjeta.triaje }))
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const { sesion } = useSesion()
   const cambiar = (c) => setD((x) => ({ ...x, ...c }))
 
   const enviar = async (e) => {
@@ -46,7 +45,7 @@ function FormularioAccion({ accion, tarjeta, catalogos, onHecho }) {
     setEnviando(true)
     setError('')
     try {
-      const t = await api(`tarjetas/${tarjeta.id}/${accion}/`, { metodo: 'POST', datos: { ...d, roll: sesion.rol?.id } })
+      const t = await api(`tarjetas/${tarjeta.id}/${accion}/`, { metodo: 'POST', datos: d })
       onHecho(t)
     } catch (err) {
       setError(err.message)

@@ -28,7 +28,20 @@ npm run dev:https
 
 - PC: https://localhost:5173
 - Móvil o tablet en la misma wifi: https://IP-DEL-PC:5173 (Vite la muestra como *Network*).
-- Usuario: `demo` / `demo1234`.
+- Usuarios (clave `demo1234`). Cada uno tiene su función asignada y entra directamente
+  en el evento activo, sin elegir nada:
+
+  | Usuario | Función | Entra en |
+  |---|---|---|
+  | `demo` | Jefe del Dispositivo Sanitario | Menú de inicio |
+  | `triage` | Mando de Triage | Menú de inicio |
+  | `registro` | Registro y Filiación | *Nueva tarjeta* |
+  | `asistencial` | Mando Médico del Área Asistencial | Menú de inicio |
+  | `evacuacion` | Responsable de Evacuación | Buscador de tarjetas |
+
+  Los crea `python manage.py cargar_demo --settings=IMV_T.settings_demo`. La función de
+  otros usuarios se asigna en el admin de Django (Usuarios → *Función en el IMV*). Solo
+  hay un evento activo: al activar uno en el admin se desactivan los demás.
 
 El certificado es autofirmado: la primera vez el navegador avisa. Pulsa
 *Configuración avanzada → Continuar*. Hace falta HTTPS para que el móvil deje usar
@@ -50,7 +63,7 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 2. **Puesto de mando (2 min).** PC → *Puesto de mando*. Contadores por color, mapa con
    víctimas y PSA, lista por prioridad con tiempo de espera (en rojo si un rojo o
    amarillo lleva más de 30 min), reparto por hospital y últimas evacuaciones.
-3. **1er triage en el foco (3 min).** Móvil → función *Mando de Triage* → *Nueva tarjeta*.
+3. **1er triage en el foco (3 min).** Móvil → entrar como `triage` → *Nueva tarjeta*.
    - Escanear el código de barras de una tarjeta Tassica (o escribir el número).
    - START guiado: «¿Camina?» No → «¿No respira…?» No → «¿FR > 30?» Sí → **Rojo, paso 4**.
    - Marcar *Control de hemorragias*, sexo, grupo de edad. El GPS se rellena solo.
@@ -66,7 +79,7 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
    SVA, indicativo). En el PC pasa a *Últimas evacuaciones* y al reparto por hospital.
    *Llegada al hospital* la marca con ✓.
 7. **Trazabilidad (1 min).** En la ficha, *Historial*: quién hizo cada paso, con qué
-   función y a qué hora.
+   función (la asignada a su usuario) y a qué hora.
 8. **Cierre (1 min).** Siguiente fase: app instalable en Android/iOS (Capacitor) con
    dictado nativo sin conexión, informe final del incidente y gestión de recursos.
 
