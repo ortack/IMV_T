@@ -1,70 +1,33 @@
-# Getting Started with Create React App
+# ortack_imv – App de registro de tarjetas (PWA)
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React + Vite. Funciona como PWA (instalable en móvil, tablet y PC) y está pensada
+para empaquetarse más adelante con Capacitor (Android / iOS) sin reescribir nada.
 
-## Available Scripts
+## Desarrollo
 
-In the project directory, you can run:
+```bash
+npm install
+npm run dev        # http://localhost:5173 (o la IP del PC desde el móvil)
+npm test
+```
 
-### `npm start`
+En desarrollo `/api` y `/ws` se redirigen a Django en `http://127.0.0.1:8000`
+(cámbialo con `DJANGO_URL=http://otra:8000 npm run dev`).
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Producción
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```bash
+npm run build      # genera dist/
+```
 
-### `npm test`
+Si la app no se sirve desde el mismo dominio que Django (por ejemplo empaquetada
+con Capacitor), define `VITE_API_URL=https://imv.ortack.com` antes de compilar.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Estructura
 
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- `src/tarjeta/start.js`: algoritmo START de la tarjeta (pasos 1-7).
+- `src/tarjeta/formulario.js`: estado del alta. Todo entra por `aplicar({campo: valor})`,
+  la misma vía que usará el dictado por voz.
+- `src/api.js`: cliente de la API con token y cola de altas sin conexión.
+- `src/paginas/`: login, inicio, alta (1er triage), búsqueda y detalle con las
+  acciones del recorrido (PSA, 2º triage, evacuación, llegada, alta in situ, exitus).

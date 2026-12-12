@@ -1,6 +1,6 @@
 import logging
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -168,7 +168,12 @@ def getResumen(request, evento_id):
 def createTarjeta(request):
     serializer = AltaTarjetaSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    tarjeta = serializer.save()
+    try:
+        with transaction.atomic():
+            tarjeta = serializer.save()
+    except IntegrityError:  # dos altas simultaneas con el mismo numero
+        return Response({'num_t': ['Ya existe una tarjeta con este numero en el evento.']},
+                        status=status.HTTP_400_BAD_REQUEST)
     _registrar(request, tarjeta, 'ALTA', _datos_validos(serializer))
     if tarjeta.estado_traslado == 'EXITUS':
         _registrar(request, tarjeta, 'EXITUS')

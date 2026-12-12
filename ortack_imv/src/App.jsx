@@ -1,0 +1,47 @@
+import { Navigate, Route, Routes, Link, useNavigate } from 'react-router-dom'
+import { ProveedorSesion, useSesion } from './sesion'
+import Login from './paginas/Login'
+import Inicio from './paginas/Inicio'
+import AltaTarjeta from './paginas/AltaTarjeta'
+import BuscarTarjeta from './paginas/BuscarTarjeta'
+import DetalleTarjeta from './paginas/DetalleTarjeta'
+import EstadoConexion from './componentes/EstadoConexion'
+
+function Cabecera() {
+  const { sesion, actualizar } = useSesion()
+  const navegar = useNavigate()
+  if (!sesion?.token) return null
+  return (
+    <header className="cabecera">
+      <Link to="/" className="titulo">IMV</Link>
+      <span className="contexto">{sesion.evento?.nombre}{sesion.rol ? ` · ${sesion.rol.nombre}` : ''}</span>
+      <EstadoConexion />
+      <button className="enlace" onClick={() => { actualizar(null); navegar('/login') }}>Salir</button>
+    </header>
+  )
+}
+
+function Protegida({ children, conEvento = true }) {
+  const { sesion } = useSesion()
+  if (!sesion?.token) return <Navigate to="/login" replace />
+  if (conEvento && !sesion.evento) return <Navigate to="/" replace />
+  return children
+}
+
+export default function App() {
+  return (
+    <ProveedorSesion>
+      <Cabecera />
+      <main>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Protegida conEvento={false}><Inicio /></Protegida>} />
+          <Route path="/alta" element={<Protegida><AltaTarjeta /></Protegida>} />
+          <Route path="/buscar" element={<Protegida><BuscarTarjeta /></Protegida>} />
+          <Route path="/tarjeta/:id" element={<Protegida><DetalleTarjeta /></Protegida>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </ProveedorSesion>
+  )
+}
