@@ -1,5 +1,6 @@
 // Pantalla en la que entra cada funcion al abrir la app.
 const RUTA_POR_FUNCION = {
+  MANDO_TRIAGE: '/alta',
   REGISTRO_FILIACION: '/alta',
   RESPONSABLE_EVACUACION: '/buscar',
 }

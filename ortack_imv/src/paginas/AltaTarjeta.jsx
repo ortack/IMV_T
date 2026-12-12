@@ -16,7 +16,8 @@ export default function AltaTarjeta() {
   const { sesion } = useSesion()
   const [f, despachar] = useReducer(reducir, VACIO)
   const aplicar = useCallback((campos) => despachar({ tipo: 'aplicar', campos }), [])
-  const [modoStart, setModoStart] = useState(true)
+  // Por defecto se elige el color directamente; el START guiado es opcional
+  const [modoStart, setModoStart] = useState(false)
   const [camara, setCamara] = useState(false)
   const [mensaje, setMensaje] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -42,14 +43,14 @@ export default function AltaTarjeta() {
       const t = await api('tarjetas/', { metodo: 'POST', datos: peticion })
       setMensaje({ tipo: 'ok', texto: `Tarjeta ${t.num_t} registrada`, id: t.id })
       despachar({ tipo: 'reiniciar' })
-      setModoStart(true)
+      setModoStart(false)
     } catch (err) {
       if (esErrorDeRed(err)) {
         cola.anadir(peticion)
         window.dispatchEvent(new Event('imv-cola'))
         setMensaje({ tipo: 'aviso', texto: `Sin conexión: tarjeta ${peticion.num_t} guardada en el dispositivo, se enviará sola.` })
         despachar({ tipo: 'reiniciar' })
-        setModoStart(true)
+        setModoStart(false)
       } else {
         setMensaje({ tipo: 'error', texto: err.message })
       }
@@ -85,8 +86,8 @@ export default function AltaTarjeta() {
 
       <h2>1er triage {f.triaje_ini && <span className="chip" style={{ background: c.fondo, color: c.texto }}>{c.nombre}{f.paso_start ? ` · paso ${f.paso_start}` : ''}</span>}</h2>
       <div className="pestanas">
-        <button type="button" className={modoStart ? 'activa' : ''} onClick={() => setModoStart(true)}>Guiado START</button>
         <button type="button" className={!modoStart ? 'activa' : ''} onClick={() => setModoStart(false)}>Elegir color</button>
+        <button type="button" className={modoStart ? 'activa' : ''} onClick={() => setModoStart(true)}>Guiado START</button>
       </div>
       {modoStart
         ? <AsistenteStart key={f.num_t ? 'a' : 'b'} esMedico={esMedico} onResultado={({ paso, color }) => aplicar({ triaje_ini: color, paso_start: paso })} />

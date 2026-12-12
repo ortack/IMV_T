@@ -5,6 +5,9 @@ describe('rutaInicial', () => {
   it('registro y filiacion entra en el alta de tarjeta', () => {
     expect(rutaInicial({ codigo: 'REGISTRO_FILIACION' })).toBe('/alta')
   })
+  it('mando de triage entra en el alta de tarjeta', () => {
+    expect(rutaInicial({ codigo: 'MANDO_TRIAGE' })).toBe('/alta')
+  })
   it('responsable de evacuacion entra en el buscador', () => {
     expect(rutaInicial({ codigo: 'RESPONSABLE_EVACUACION' })).toBe('/buscar')
   })

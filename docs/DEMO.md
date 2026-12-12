@@ -34,7 +34,7 @@ npm run dev:https
   | Usuario | Función | Entra en |
   |---|---|---|
   | `demo` | Jefe del Dispositivo Sanitario | Menú de inicio |
-  | `triage` | Mando de Triage | Menú de inicio |
+  | `triage` | Mando de Triage | *Nueva tarjeta* |
   | `registro` | Registro y Filiación | *Nueva tarjeta* |
   | `asistencial` | Mando Médico del Área Asistencial | Menú de inicio |
   | `evacuacion` | Responsable de Evacuación | Buscador de tarjetas |
@@ -63,9 +63,10 @@ Reparto: una persona con el **móvil** (equipo de triage en el foco) y otra con 
 2. **Puesto de mando (2 min).** PC → *Puesto de mando*. Contadores por color, mapa con
    víctimas y PSA, lista por prioridad con tiempo de espera (en rojo si un rojo o
    amarillo lleva más de 30 min), reparto por hospital y últimas evacuaciones.
-3. **1er triage en el foco (3 min).** Móvil → entrar como `triage` → *Nueva tarjeta*.
+3. **1er triage en el foco (3 min).** Móvil → entrar como `triage`: abre directamente
+   *Nueva tarjeta*, con *Elegir color* seleccionado (el *Guiado START* está en la otra pestaña).
    - Escanear el código de barras de una tarjeta Tassica (o escribir el número).
-   - START guiado: «¿Camina?» No → «¿No respira…?» No → «¿FR > 30?» Sí → **Rojo, paso 4**.
+   - Pestaña *Guiado START*: «¿Camina?» No → «¿No respira…?» No → «¿FR > 30?» Sí → **Rojo, paso 4**.
    - Marcar *Control de hemorragias*, sexo, grupo de edad. El GPS se rellena solo.
    - *Registrar*. **En el PC aparece al instante** en el mapa y en la lista.
 4. **Dictado por voz (2 min).** *Nueva tarjeta* → 🎤 *Dictar* y decir:
