@@ -67,3 +67,7 @@ button, .boton { font-size: 1rem; border-radius: 10px; padding: 14px 16px; borde
 .historial time { font-weight: 700; margin-right: 6px; }
 .historial small { color: #666; }
 .fila label.check { flex: 0 0 auto; padding-bottom: 14px; }
+.dictado { background: #fff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.microfono { background: #1565c0; color: #fff; font-size: 1.2rem; font-weight: 700; min-height: 64px; }
+.microfono.activo { background: #c62828; animation: latido 1s infinite; }
+@keyframes latido { 50% { opacity: .7; } }

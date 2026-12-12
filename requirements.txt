@@ -5,4 +5,5 @@ channels==4.2.0
 channels_redis==4.2.1
 daphne==4.1.2
 Pillow>=9.5
-mysqlclient==2.2.7
+# Solo en el servidor con MySQL:
+# mysqlclient==2.2.7

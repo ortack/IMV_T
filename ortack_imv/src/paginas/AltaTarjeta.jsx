@@ -8,6 +8,7 @@ import Opciones from '../componentes/Opciones'
 import SelectorColor from '../componentes/SelectorColor'
 import AsistenteStart from '../componentes/AsistenteStart'
 import LectorCodigo, { lectorDisponible } from '../componentes/LectorCodigo'
+import Dictado from '../componentes/Dictado'
 
 const ROLES_MEDICOS = ['JEFE_DISPOSITIVO', 'MANDO_ASISTENCIAL']
 
@@ -67,6 +68,12 @@ export default function AltaTarjeta() {
           {mensaje.texto} {mensaje.id && <Link to={`/tarjeta/${mensaje.id}`}>Ver</Link>}
         </p>
       )}
+
+      <Dictado onResultado={({ campos, actuaciones }) => {
+        aplicar(campos)
+        actuaciones.filter((a) => !f.actuaciones.includes(a)).forEach((codigo) => despachar({ tipo: 'alternarActuacion', codigo }))
+        if (campos.triaje_ini) setModoStart(false)
+      }} />
 
       <label>Número de tarjeta
         <div className="fila">
