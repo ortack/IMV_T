@@ -337,10 +337,18 @@ python manage.py cargar_demo --clave 'otra-clave-segura'   # otra vez: ambulanci
 `simular_imv --reset` borra todas las tarjetas del evento y su historial. Ahora exige además
 `--confirmar-borrado`. **Nunca en un evento real.**
 
+`cargar_demo --clave` solo pone la clave a los usuarios que **crea**: si ya existían (por ejemplo, porque cargaste
+antes el SQL, con `demo1234`), conservan la suya. Para poner una clave a todos los usuarios de demo y activarlos:
+
+```bash
+python manage.py shell -c "from django.contrib.auth.models import User; us = User.objects.filter(username__in=['demo','triage','registro','asistencial','entrada_psa','evacuacion','ccu','noria']); [(u.set_password('NUEVA-CLAVE'), setattr(u, 'is_active', True), u.save()) for u in us]; print(us.count(), 'usuarios activos con la nueva clave')"
+```
+
 ## Limpieza tras la demo
 
-- **Claves**: `demo1234` es pública en esta guía. En cuanto cargues la demo en un servidor accesible desde
-  Internet, cambia las claves o desactiva los usuarios:
+**Solo cuando haya terminado la demo**: los comandos de abajo dejan los usuarios de demo sin poder entrar.
+
+- **Claves**: `demo1234` es pública en esta guía. Al acabar, cambia las claves o desactiva los usuarios:
 
   ```bash
   python manage.py changepassword demo
