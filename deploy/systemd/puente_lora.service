@@ -1,0 +1,24 @@
+# Puente LoRa (radio Meshtastic) del puesto de mando: RAK4631 del Keepteen D5 por USB <-> Django.
+# Ver radio/puente.py y deploy/lora/README.md (apartado "Puente en la Raspberry").
+#   sudo cp deploy/systemd/puente_lora.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now puente_lora && journalctl -u puente_lora -f
+# Requisitos: RADIO_TOKEN en IMV_T/config.py, `pip install meshtastic` en IMV_T_env y el usuario en el grupo dialout.
+[Unit]
+Description=Puente LoRa Meshtastic para IMV
+After=network.target daphne_imv.service
+Wants=daphne_imv.service
+
+[Service]
+User=pmota
+Group=pmota
+SupplementaryGroups=dialout
+WorkingDirectory=/home/pmota/WEB/IMV_T
+Environment=DJANGO_SETTINGS_MODULE=IMV_T.settings
+Environment=PYTHONUNBUFFERED=1
+# Sin --puerto busca el nodo solo; si hay mas de un USB serie, fija /dev/serial/by-id/usb-RAKwireless_...
+ExecStart=/home/pmota/WEB/IMV_T/IMV_T_env/bin/python manage.py puente_lora --url http://127.0.0.1:8002/api/radio/
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
