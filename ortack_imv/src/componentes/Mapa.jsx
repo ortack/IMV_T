@@ -25,8 +25,10 @@ export default function Mapa({ centro, tarjetas, psas, hospitales = [], onSelecc
     if (!capa.current) return
     capa.current.clearLayers()
     for (const p of psas) {
+      // Mas del 90% de las camas ocupadas: se resalta en rojo
+      const lleno = p.camas > 0 && (p.ocupadas ?? 0) / p.camas > 0.9
       L.marker([p.latitud, p.longitud], {
-        icon: L.divIcon({ className: 'icono-psa', html: 'PSA', iconSize: [40, 22] }),
+        icon: L.divIcon({ className: lleno ? 'icono-psa lleno' : 'icono-psa', html: 'PSA', iconSize: [40, 22] }),
       }).bindTooltip(`${p.nombre} · ${ocupacionPsa(p.ocupadas ?? 0, p.camas)}`).addTo(capa.current)
     }
     for (const h of hospitales.filter(tieneGps)) {

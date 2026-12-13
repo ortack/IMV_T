@@ -79,7 +79,7 @@ main:has(.mando) { max-width: none; }
 .mando-contadores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .mando-contadores > * { border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 0; }
 .mando-contadores strong { font-size: 2.2rem; line-height: 1; }
-.mando-contadores .total { background: #333; color: #fff; }
+.mando-contadores .total { background: #fff; color: #000; border: 2px solid #000; }
 .contador.activo { outline: 4px solid #000; outline-offset: 2px; }
 .mando-estados { display: flex; flex-wrap: wrap; gap: 6px 18px; background: #fff; padding: 8px 12px; border-radius: 10px; font-size: .9rem; }
 .mando-cuerpo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
@@ -87,6 +87,7 @@ main:has(.mando) { max-width: none; }
 .mando-cuerpo h2 { margin-top: 4px; }
 .mapa { height: 520px; border-radius: 10px; background: #ddd; }
 .icono-psa { background: #fff; border: 2px solid #b71c1c; color: #b71c1c; font-weight: 800; font-size: 11px; text-align: center; line-height: 18px; border-radius: 4px; }
+.icono-psa.lleno { background: #e53935; border-color: #000; color: #000; }
 .tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tabla th { text-align: left; color: #666; font-weight: 600; border-bottom: 2px solid #ddd; padding: 6px 4px; position: sticky; top: 0; background: #fff; }
 .tabla td { padding: 6px 4px; border-bottom: 1px solid #eee; }
