@@ -1,0 +1,64 @@
+# start of Meshtastic configure yaml
+canned_messages: Hi|Bye|Yes|No|Ok
+config:
+  bluetooth:
+    enabled: true
+    fixedPin: 123456
+  device:
+    nodeInfoBroadcastSecs: 10800
+    tzdef: CET-1CEST,M3.4.0/2:00:00,M10.4.0/3:00:00
+  display:
+    enableMessageBubbles: true
+    screenOnSecs: 600
+  lora:
+    bandwidth: 250
+    codingRate: 5
+    hopLimit: 3
+    ignoreMqtt: true
+    modemPreset: MEDIUM_FAST
+    region: EU_868
+    spreadFactor: 9
+    sx126xRxBoostedGain: true
+    txEnabled: true
+    txPower: 27
+    usePreset: true
+  network:
+    ntpServer: meshtastic.pool.ntp.org
+  position:
+    broadcastSmartMinimumDistance: 100
+    broadcastSmartMinimumIntervalSecs: 300
+    gpsMode: ENABLED
+    gpsUpdateInterval: 120
+    positionBroadcastSecs: 3600
+    positionBroadcastSmartEnabled: true
+    positionFlags: 811
+  power:
+    lsSecs: 300
+    minWakeSecs: 10
+    sdsSecs: 4294967295
+    waitBluetoothSecs: 60
+  security:
+    publicKey: base64:7YxI+zwtxunRKfXkYzdV0ZRFD1nr36BpEWSux0HImVQ=
+    serialEnabled: true
+module_config:
+  ambientLighting:
+    blue: 20
+    current: 10
+    green: 116
+    red: 213
+  cannedMessage:
+    enabled: true
+  detectionSensor:
+    detectionTriggerType: LOGIC_HIGH
+    minimumBroadcastSecs: 45
+  mqtt:
+    address: mqtt.meshtastic.org
+    encryptionEnabled: true
+    password: large4cats
+    root: msh/EU_868
+    username: meshdev
+  telemetry:
+    deviceUpdateInterval: 2147483647
+owner: IMV T114 2
+owner_short: T2
+

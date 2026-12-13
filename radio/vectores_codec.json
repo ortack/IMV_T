@@ -1,0 +1,556 @@
+{
+ "validos": [
+  {
+   "nombre": "alta completa",
+   "mensaje": {
+    "tipo": "ALTA",
+    "evento": 7,
+    "seq": 12,
+    "ts": 1765620000,
+    "ref": "TASSICA-2-0153",
+    "color": "ROJO",
+    "sexo": "MUJER",
+    "grupo_edad": "ADULTO",
+    "edad": 34,
+    "paso_start": 4,
+    "actuaciones": [
+     "CONTROL_HEMORRAGIAS",
+     "ANALGESIA"
+    ],
+    "pos": [
+     -120,
+     85
+    ]
+   },
+   "hex": "210007000c693d39200e544153534943412d322d30313533532291ff880055",
+   "decodificado": {
+    "tipo": "ALTA",
+    "evento": 7,
+    "seq": 12,
+    "ts": 1765620000,
+    "ref": "TASSICA-2-0153",
+    "color": "ROJO",
+    "sexo": "MUJER",
+    "grupo_edad": "ADULTO",
+    "edad": 34,
+    "paso_start": 4,
+    "actuaciones": [
+     "CONTROL_HEMORRAGIAS",
+     "ANALGESIA"
+    ],
+    "pos": [
+     -120,
+     85
+    ]
+   }
+  },
+  {
+   "nombre": "alta minima sin posicion",
+   "mensaje": {
+    "tipo": "ALTA",
+    "evento": 1,
+    "seq": 1,
+    "ts": 1765620000,
+    "ref": "15",
+    "color": "VERDE"
+   },
+   "hex": "2100010001693d39200231350000007fff7fff",
+   "decodificado": {
+    "tipo": "ALTA",
+    "evento": 1,
+    "seq": 1,
+    "ts": 1765620000,
+    "ref": "15",
+    "color": "VERDE",
+    "sexo": "NSNC",
+    "grupo_edad": "",
+    "edad": null,
+    "paso_start": null,
+    "actuaciones": [],
+    "pos": null
+   }
+  },
+  {
+   "nombre": "alta azul anciano edad saturada",
+   "mensaje": {
+    "tipo": "ALTA",
+    "evento": 65535,
+    "seq": 65535,
+    "ts": 4294967295,
+    "ref": "T-1",
+    "color": "AZUL",
+    "sexo": "HOMBRE",
+    "grupo_edad": "ANCIANO",
+    "edad": 300,
+    "paso_start": 7,
+    "actuaciones": [
+     "CONTROL_HEMORRAGIAS",
+     "APERTURA_VIA_AEREA",
+     "INSUFLACIONES_NINO",
+     "GUEDEL",
+     "ANALGESIA"
+    ],
+    "pos": [
+     32766,
+     -32766
+    ]
+   },
+   "hex": "21ffffffffffffffff03542d316cffff7ffe8002",
+   "decodificado": {
+    "tipo": "ALTA",
+    "evento": 65535,
+    "seq": 65535,
+    "ts": 4294967295,
+    "ref": "T-1",
+    "color": "AZUL",
+    "sexo": "HOMBRE",
+    "grupo_edad": "ANCIANO",
+    "edad": 255,
+    "paso_start": 7,
+    "actuaciones": [
+     "CONTROL_HEMORRAGIAS",
+     "APERTURA_VIA_AEREA",
+     "INSUFLACIONES_NINO",
+     "GUEDEL",
+     "ANALGESIA"
+    ],
+    "pos": [
+     32766,
+     -32766
+    ]
+   }
+  },
+  {
+   "nombre": "retriaje",
+   "mensaje": {
+    "tipo": "RETRIAJE",
+    "evento": 7,
+    "seq": 13,
+    "ts": 1765620060,
+    "ref": "TASSICA-2-0153",
+    "color": "AMARILLO",
+    "pos": [
+     0,
+     0
+    ]
+   },
+   "hex": "220007000d693d395c0e544153534943412d322d303135330100000000",
+   "decodificado": {
+    "tipo": "RETRIAJE",
+    "evento": 7,
+    "seq": 13,
+    "ts": 1765620060,
+    "ref": "TASSICA-2-0153",
+    "color": "AMARILLO",
+    "pos": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "nombre": "estado en PSA",
+   "mensaje": {
+    "tipo": "ESTADO",
+    "evento": 7,
+    "seq": 14,
+    "ts": 1765620600,
+    "ref": "TASSICA-2-0153",
+    "estado": "EN_PSA",
+    "psa": 2
+   },
+   "hex": "230007000e693d3b780e544153534943412d322d303135330102",
+   "decodificado": {
+    "tipo": "ESTADO",
+    "evento": 7,
+    "seq": 14,
+    "ts": 1765620600,
+    "ref": "TASSICA-2-0153",
+    "estado": "EN_PSA",
+    "psa": 2
+   }
+  },
+  {
+   "nombre": "estado exitus sin PSA",
+   "mensaje": {
+    "tipo": "ESTADO",
+    "evento": 7,
+    "seq": 15,
+    "ts": 1765620700,
+    "ref": "TASSICA-2-0099",
+    "estado": "EXITUS"
+   },
+   "hex": "230007000f693d3bdc0e544153534943412d322d303039390600",
+   "decodificado": {
+    "tipo": "ESTADO",
+    "evento": 7,
+    "seq": 15,
+    "ts": 1765620700,
+    "ref": "TASSICA-2-0099",
+    "estado": "EXITUS",
+    "psa": null
+   }
+  },
+  {
+   "nombre": "solicitud de traslado",
+   "mensaje": {
+    "tipo": "SOLICITUD_TRASLADO",
+    "evento": 7,
+    "seq": 16,
+    "ts": 1765620900,
+    "ref": "TASSICA-2-0153",
+    "prioridad_evacuacion": "T1",
+    "recurso": "SVA"
+   },
+   "hex": "2400070010693d3ca40e544153534943412d322d3031353311",
+   "decodificado": {
+    "tipo": "SOLICITUD_TRASLADO",
+    "evento": 7,
+    "seq": 16,
+    "ts": 1765620900,
+    "ref": "TASSICA-2-0153",
+    "prioridad_evacuacion": "T1",
+    "recurso": "SVA"
+   }
+  },
+  {
+   "nombre": "segundo triaje minimo",
+   "mensaje": {
+    "tipo": "SEGUNDO_TRIAJE_MIN",
+    "evento": 7,
+    "seq": 17,
+    "ts": 1765620950,
+    "ref": "TASSICA-2-0153",
+    "prioridad_tratamiento": "P1",
+    "prioridad_evacuacion": "T1",
+    "gcs": 13,
+    "spo2": 91,
+    "fc": 118
+   },
+   "hex": "2500070011693d3cd60e544153534943412d322d30313533110d5b76",
+   "decodificado": {
+    "tipo": "SEGUNDO_TRIAJE_MIN",
+    "evento": 7,
+    "seq": 17,
+    "ts": 1765620950,
+    "ref": "TASSICA-2-0153",
+    "prioridad_tratamiento": "P1",
+    "prioridad_evacuacion": "T1",
+    "gcs": 13,
+    "spo2": 91,
+    "fc": 118
+   }
+  },
+  {
+   "nombre": "ack de la app",
+   "mensaje": {
+    "tipo": "ACK_APP",
+    "evento": 7,
+    "seq": 18,
+    "ts": 1765621000,
+    "seqs": [
+     3,
+     4,
+     300
+    ]
+   },
+   "hex": "2600070012693d3d0800030004012c",
+   "decodificado": {
+    "tipo": "ACK_APP",
+    "evento": 7,
+    "seq": 18,
+    "ts": 1765621000,
+    "seqs": [
+     3,
+     4,
+     300
+    ]
+   }
+  },
+  {
+   "nombre": "hola",
+   "mensaje": {
+    "tipo": "HOLA",
+    "evento": 7,
+    "seq": 19,
+    "ts": 1765620000,
+    "funcion": "MANDO_TRIAGE",
+    "usuario": 42,
+    "bateria": 87
+   },
+   "hex": "2700070013693d392002002a57",
+   "decodificado": {
+    "tipo": "HOLA",
+    "evento": 7,
+    "seq": 19,
+    "ts": 1765620000,
+    "funcion": "MANDO_TRIAGE",
+    "usuario": 42,
+    "bateria": 87
+   }
+  },
+  {
+   "nombre": "hola sin funcion ni bateria",
+   "mensaje": {
+    "tipo": "HOLA",
+    "evento": 7,
+    "seq": 20,
+    "ts": 1765620000
+   },
+   "hex": "2700070014693d3920000000ff",
+   "decodificado": {
+    "tipo": "HOLA",
+    "evento": 7,
+    "seq": 20,
+    "ts": 1765620000,
+    "funcion": null,
+    "usuario": null,
+    "bateria": null
+   }
+  },
+  {
+   "nombre": "ack del servidor",
+   "mensaje": {
+    "tipo": "ACK_SERV",
+    "evento": 7,
+    "seq": 5,
+    "ts": 1765620002,
+    "resultados": [
+     {
+      "seq": 12,
+      "resultado": "APLICADA",
+      "motivo": 0
+     },
+     {
+      "seq": 13,
+      "resultado": "DUPLICADA",
+      "motivo": 0
+     },
+     {
+      "seq": 14,
+      "resultado": "RECHAZADA",
+      "motivo": 3
+     }
+    ]
+   },
+   "hex": "3000070005693d3922000c0000000d0100000e0203",
+   "decodificado": {
+    "tipo": "ACK_SERV",
+    "evento": 7,
+    "seq": 5,
+    "ts": 1765620002,
+    "resultados": [
+     {
+      "seq": 12,
+      "resultado": "APLICADA",
+      "motivo": 0
+     },
+     {
+      "seq": 13,
+      "resultado": "DUPLICADA",
+      "motivo": 0
+     },
+     {
+      "seq": 14,
+      "resultado": "RECHAZADA",
+      "motivo": 3
+     }
+    ]
+   }
+  },
+  {
+   "nombre": "hospital asignado",
+   "mensaje": {
+    "tipo": "HOSPITAL_ASIGNADO",
+    "evento": 7,
+    "seq": 6,
+    "ts": 1765621200,
+    "ref": "TASSICA-2-0153",
+    "hospital": 4,
+    "prioridad_evacuacion": "T1"
+   },
+   "hex": "3100070006693d3dd00e544153534943412d322d303135330401",
+   "decodificado": {
+    "tipo": "HOSPITAL_ASIGNADO",
+    "evento": 7,
+    "seq": 6,
+    "ts": 1765621200,
+    "ref": "TASSICA-2-0153",
+    "hospital": 4,
+    "prioridad_evacuacion": "T1"
+   }
+  },
+  {
+   "nombre": "ambulancia asignada",
+   "mensaje": {
+    "tipo": "AMBULANCIA_ASIGNADA",
+    "evento": 7,
+    "seq": 7,
+    "ts": 1765621300,
+    "ref": "TASSICA-2-0153",
+    "ambulancia": 11,
+    "recurso": "SVA"
+   },
+   "hex": "3200070007693d3e340e544153534943412d322d303135330b01",
+   "decodificado": {
+    "tipo": "AMBULANCIA_ASIGNADA",
+    "evento": 7,
+    "seq": 7,
+    "ts": 1765621300,
+    "ref": "TASSICA-2-0153",
+    "ambulancia": 11,
+    "recurso": "SVA"
+   }
+  },
+  {
+   "nombre": "alarma a varias funciones",
+   "mensaje": {
+    "tipo": "ALARMA",
+    "evento": 7,
+    "seq": 8,
+    "ts": 1765621400,
+    "funciones": [
+     "RESPONSABLE_EVACUACION",
+     "RESPONSABLE_NORIA"
+    ],
+    "codigo": 2,
+    "texto": "Ambulancia SVA-3 al PSA, salida inmediata"
+   },
+   "hex": "3300070008693d3e98012002416d62756c616e636961205356412d3320616c205053412c2073616c69646120696e6d6564696174",
+   "decodificado": {
+    "tipo": "ALARMA",
+    "evento": 7,
+    "seq": 8,
+    "ts": 1765621400,
+    "funciones": [
+     "RESPONSABLE_EVACUACION",
+     "RESPONSABLE_NORIA"
+    ],
+    "codigo": 2,
+    "texto": "Ambulancia SVA-3 al PSA, salida inmediat"
+   }
+  },
+  {
+   "nombre": "alarma texto largo recortado",
+   "mensaje": {
+    "tipo": "ALARMA",
+    "evento": 7,
+    "seq": 9,
+    "ts": 1765620000,
+    "funciones": [
+     "JEFE_DISPOSITIVO"
+    ],
+    "codigo": 1,
+    "texto": "Atención: evacuación del área asistencial en curso ñññ"
+   },
+   "hex": "3300070009693d39200001014174656e6369c3b36e3a206576616375616369c3b36e2064656c20c3a1726561206173697374656e",
+   "decodificado": {
+    "tipo": "ALARMA",
+    "evento": 7,
+    "seq": 9,
+    "ts": 1765620000,
+    "funciones": [
+     "JEFE_DISPOSITIVO"
+    ],
+    "codigo": 1,
+    "texto": "Atención: evacuación del área asisten"
+   }
+  },
+  {
+   "nombre": "resumen",
+   "mensaje": {
+    "tipo": "RESUMEN",
+    "evento": 7,
+    "seq": 10,
+    "ts": 1765621500,
+    "colores": {
+     "VERDE": 21,
+     "AMARILLO": 9,
+     "ROJO": 6,
+     "AZUL": 1,
+     "NEGRO": 3
+    },
+    "estados": {
+     "EN_PSA": 12,
+     "PENDIENTE_EVACUACION": 4,
+     "EVACUADO": 7,
+     "ALTA_IN_SITU": 300,
+     "EXITUS": 3
+    }
+   },
+   "hex": "340007000a693d3efc15090601030c0407ff03",
+   "decodificado": {
+    "tipo": "RESUMEN",
+    "evento": 7,
+    "seq": 10,
+    "ts": 1765621500,
+    "colores": {
+     "VERDE": 21,
+     "AMARILLO": 9,
+     "ROJO": 6,
+     "AZUL": 1,
+     "NEGRO": 3
+    },
+    "estados": {
+     "EN_PSA": 12,
+     "PENDIENTE_EVACUACION": 4,
+     "EVACUADO": 7,
+     "ALTA_IN_SITU": 255,
+     "EXITUS": 3
+    }
+   }
+  },
+  {
+   "nombre": "version de catalogo",
+   "mensaje": {
+    "tipo": "CATALOGO_VER",
+    "evento": 7,
+    "seq": 11,
+    "ts": 1765620000,
+    "version": 3
+   },
+   "hex": "350007000b693d392003",
+   "decodificado": {
+    "tipo": "CATALOGO_VER",
+    "evento": 7,
+    "seq": 11,
+    "ts": 1765620000,
+    "version": 3
+   }
+  }
+ ],
+ "invalidos": [
+  {
+   "nombre": "vacio",
+   "hex": ""
+  },
+  {
+   "nombre": "cabecera incompleta",
+   "hex": "2100070001"
+  },
+  {
+   "nombre": "version 2",
+   "hex": "410007000c693d3920"
+  },
+  {
+   "nombre": "tipo desconocido",
+   "hex": "3f0007000c693d3920"
+  },
+  {
+   "nombre": "alta cortada",
+   "hex": "210007000c693d39200e5441"
+  },
+  {
+   "nombre": "bytes sobrantes",
+   "hex": "3500070000693d392003ff"
+  },
+  {
+   "nombre": "color desconocido",
+   "hex": "220007000d693d395c01540700000000"
+  },
+  {
+   "nombre": "ref vacia",
+   "hex": "220007000d693d395c000100000000"
+  }
+ ]
+}
