@@ -40,4 +40,5 @@ urlpatterns = [
     path('tarjetas/<int:tarjeta_id>/alta-in-situ/', views.altaInSitu, name='altaInSitu'),
     path('tarjetas/<int:tarjeta_id>/exitus/', views.exitus, name='exitus'),
     path('tarjetas/<int:tarjeta_id>/historial/', views.historial, name='historial'),
+    path('radio/', include('radio.urls')),
 ]

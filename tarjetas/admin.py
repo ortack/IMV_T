@@ -42,3 +42,23 @@ admin.site.register(PerfilUsuario)
 class AmbulanciaAdmin(admin.ModelAdmin):
     list_display = ('indicativo', 'tipo_recurso', 'plazas', 'estado', 'evento', 'hora_llegada_noria')
     list_filter = ('evento', 'estado', 'tipo_recurso')
+
+
+from .models import MensajeRadioSaliente, NodoRadio, OperacionRecibida  # noqa: E402
+
+
+@admin.register(NodoRadio)
+class NodoRadioAdmin(admin.ModelAdmin):
+    list_display = ('nombre_corto', 'num', 'usuario', 'roll', 'es_mando', 'visto', 'bateria', 'snr')
+
+
+@admin.register(MensajeRadioSaliente)
+class MensajeRadioSalienteAdmin(admin.ModelAdmin):
+    list_display = ('id', 'tipo', 'destino', 'seq', 'estado', 'intentos', 'creado')
+    list_filter = ('estado', 'tipo')
+
+
+@admin.register(OperacionRecibida)
+class OperacionRecibidaAdmin(admin.ModelAdmin):
+    list_display = ('clave', 'tipo', 'resultado', 'motivo', 'tarjeta', 'hora')
+    list_filter = ('canal', 'resultado')

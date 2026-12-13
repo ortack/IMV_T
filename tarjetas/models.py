@@ -268,6 +268,9 @@ class Historial(models.Model):
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, blank=True, null=True)
     roll = models.ForeignKey(Roll, models.DO_NOTHING, db_column='roll', blank=True, null=True)
     tarjeta = models.ForeignKey(Tarjeta, models.DO_NOTHING, db_column='tarjeta', blank=False, null=False)
+    CANAL = (('HTTP', 'Internet'), ('LORA', 'Radio LoRa'))
+    canal = models.CharField(max_length=5, choices=CANAL, default='HTTP')
+    nodo = models.BigIntegerField('Nodo de radio', blank=True, null=True)
 
     class Meta:
         ordering = ['hora']
@@ -317,3 +320,78 @@ def mover_victima(tarjeta, lugar):
     movimiento = {'de': [tarjeta.latitud, tarjeta.longitud], 'a': [lugar.latitud, lugar.longitud]}
     tarjeta.latitud, tarjeta.longitud = lugar.latitud, lugar.longitud
     return movimiento
+
+
+# --- Radio LoRa / Meshtastic (docs/PLAN_LORA_MESHTASTIC.md) ---------------------------------------
+
+class NodoRadio(models.Model):
+    """Nodo Meshtastic de la red del IMV y el usuario que lo lleva."""
+    num = models.BigIntegerField('Numero de nodo', unique=True)
+    nombre_corto = models.CharField(max_length=8, blank=True)
+    nombre = models.CharField(max_length=40, blank=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, blank=True, null=True,
+                                related_name='nodos_radio')
+    roll = models.ForeignKey(Roll, models.SET_NULL, blank=True, null=True, verbose_name='funcion')
+    es_mando = models.BooleanField('Nodo del puesto de mando', default=False)
+    visto = models.DateTimeField(blank=True, null=True)
+    bateria = models.PositiveSmallIntegerField(blank=True, null=True)
+    snr = models.FloatField(blank=True, null=True)
+    rssi = models.IntegerField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = 'nodo de radio'
+        verbose_name_plural = 'nodos de radio'
+        ordering = ['nombre_corto', 'num']
+
+    @property
+    def id_meshtastic(self):
+        return f'!{self.num:08x}'
+
+    def __str__(self):
+        return f'{self.nombre_corto or self.id_meshtastic}'
+
+
+class OperacionRecibida(models.Model):
+    """Operacion ya procesada, para no aplicarla dos veces (reintentos de radio o de la cola HTTP).
+    clave = 'lora:<nodo>:<evento>:<seq>' o 'uuid:<id_cliente>'."""
+    clave = models.CharField(max_length=80, unique=True)
+    canal = models.CharField(max_length=5, choices=Historial.CANAL)
+    tipo = models.CharField(max_length=30)
+    tarjeta = models.ForeignKey(Tarjeta, models.SET_NULL, blank=True, null=True)
+    resultado = models.CharField(max_length=12)  # APLICADA / RECHAZADA
+    motivo = models.PositiveSmallIntegerField(default=0)
+    nodo = models.BigIntegerField(blank=True, null=True)
+    hora = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.clave} {self.resultado}'
+
+
+class MensajeRadioSaliente(models.Model):
+    """Bandeja de salida: mensajes del puesto de mando que el puente LoRa envia a los moviles."""
+    ESTADO = (
+        ('PENDIENTE', 'Pendiente'),
+        ('ENVIADO', 'Enviado'),
+        ('CONFIRMADO', 'Confirmado por el movil'),
+        ('FALLIDO', 'Sin confirmar tras los reintentos'),
+    )
+    evento = models.ForeignKey(Evento, models.CASCADE, related_name='mensajes_radio')
+    tipo = models.CharField(max_length=24)
+    destino = models.BigIntegerField(blank=True, null=True)  # numero de nodo; vacio = difusion en el canal
+    seq = models.PositiveIntegerField(default=0)
+    carga = models.BinaryField(default=bytes)
+    prioridad = models.PositiveSmallIntegerField(default=5)  # 0 = la mas urgente
+    quiere_ack = models.BooleanField(default=True)
+    estado = models.CharField(max_length=12, choices=ESTADO, default='PENDIENTE')
+    intentos = models.PositiveSmallIntegerField(default=0)
+    max_intentos = models.PositiveSmallIntegerField(default=3)
+    tarjeta = models.ForeignKey(Tarjeta, models.SET_NULL, blank=True, null=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    enviado = models.DateTimeField(blank=True, null=True)
+    confirmado = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ['prioridad', 'id']
+
+    def __str__(self):
+        return f'{self.tipo} #{self.seq} {self.estado}'

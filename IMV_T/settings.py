@@ -110,6 +110,11 @@ CHANNEL_LAYERS = getattr(config, 'CHANNEL_LAYERS', {
 })
 
 
+# Radio LoRa: token compartido con el puente de la Raspberry (config.py: RADIO_TOKEN = '...').
+# Sin token, la API interna /api/radio/ queda cerrada.
+RADIO_TOKEN = getattr(config, 'RADIO_TOKEN', os.environ.get('IMV_RADIO_TOKEN', ''))
+RADIO_VENTANA_MINUTOS = getattr(config, 'RADIO_VENTANA_MINUTOS', 120)
+
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 

@@ -64,3 +64,19 @@ cd ortack_imv && npx vitest run src/radio
 ```
 
 Para añadir un caso: editar `radio/generar_vectores.py` y ejecutar `python -m radio.generar_vectores`. Si cambia el hex de un vector que ya existía, el formato ha dejado de ser compatible.
+
+## Servidor (fase F2)
+
+- **Acciones comunes:** `api/acciones.py`. La API HTTP y la radio aplican las mismas reglas (estados, noria, historial). El historial guarda el canal (`HTTP` o `LORA`) y el nodo.
+- **Idempotencia:**
+  - Por radio, la clave es `lora:<nodo>:<evento>:<seq>`. Un reintento devuelve `DUPLICADA`, o el mismo rechazo de la primera vez.
+  - Por HTTP, cualquier acción POST admite `id_cliente` (UUID). Si se repite, devuelve la tarjeta sin aplicarla otra vez, con la cabecera `X-IMV-Duplicada: 1`.
+- **Completar un alta que llegó por radio:** `POST /api/tarjetas/` con `clave_radio` = `<nodo>:<evento>:<seq>` y los datos que faltan (filiación, teléfono…). Actualiza la tarjeta existente.
+- **API del puente** (cabecera `X-Radio-Token` = `RADIO_TOKEN` de `config.py`; sin token, cerrada):
+  - `POST /api/radio/entrada/` `{nodo, carga (hex), snr?, rssi?}` → `{resultado: APLICADA|DUPLICADA|RECHAZADA, motivo, seq, responder}`. Si `responder` es verdadero, el puente manda un `ACK_SERV` (agrupando varios).
+  - `GET /api/radio/salida/` → mensajes por enviar, por prioridad. Incluye los enviados sin confirmar tras 60 s; tras 3 intentos pasan a `FALLIDO`.
+  - `POST /api/radio/salida/<id>/estado/` `{estado: ENVIADO|FALLIDO}`.
+  - `POST /api/radio/nodos/` `{mando, nodos: [{num, nombre_corto, bateria, snr, rssi}]}`: telemetría.
+- **Alarmas:** `POST /api/radio/alarma/` `{funciones, texto, codigo?, nodo?}` (usuario autenticado del puesto de mando).
+- **Avisos automáticos:** al asignar hospital (CCU) o ambulancia se encola `HOSPITAL_ASIGNADO` o `AMBULANCIA_ASIGNADA` en difusión. Solo se hace si algún nodo de campo se ha oído en las últimas 2 horas (`RADIO_VENTANA_MINUTOS`).
+- **Motivos de rechazo:** 1 tarjeta no encontrada · 2 estado no permite la acción · 3 datos no válidos · 5 evento no existe · 6 número de tarjeta repetido · 7 orden obsoleta (hay un cambio posterior) · 8 tipo no admitido · 9 paquete corrupto.

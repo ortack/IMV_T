@@ -177,7 +177,7 @@ def hacia_psa(request, ambulancia_id):
     ambulancia.hora_hacia_psa = ambulancia.hora_hacia_psa or timezone.now()
     ambulancia.save()
     from .serializers import TarjetasSerializer
-    from .views import _funcion_de  # evita la importacion circular
+    from .acciones import funcion_de as _funcion_de  # evita la importacion circular
     for tarjeta in por_avisar:
         tarjeta.fase_evacuacion = 'AMBULANCIA_EN_CAMINO'
         tarjeta.save()
